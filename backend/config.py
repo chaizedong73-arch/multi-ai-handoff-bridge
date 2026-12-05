@@ -52,7 +52,7 @@ EMBEDDING_MODEL = os.environ.get("EMBEDDING_MODEL", "")
 ONNX_DIR = Path(os.environ.get("MULTI_AI_ONNX_DIR", str(DATA_DIR / "onnx")))
 # 线程必须钉 1：默认 16 intra-op 会让 arena 峰值从 ~666MB 涨回 ~1676MB（见 onnx_measure.py）。
 # 0.7.0 实测：fp32 与 int8 会话常驻几乎相同（~425-465MB，ORT 内部都会占同量工作区），
-# 但 fp32 与 ST 语义逐位一致（实测 cosine=1.0）、int8 在中文长文检索上损失 ~1 分（bidu fact 召回）。
+# 但 fp32 与 ST 语义逐位一致（实测 cosine=1.0）、int8 在中文长文检索上损失 ~1 分（media fact 召回）。
 # 故 light 后端默认 fp32；int8 保留为「量过的可选支路」（显式设 EMBEDDING_ONNX_PATH 可切回）。
 EMBEDDING_ONNX_PATH = os.environ.get("EMBEDDING_ONNX_PATH", str(ONNX_DIR / "model.int8.onnx"))
 EMBEDDING_TOKENIZER_PATH = os.environ.get("EMBEDDING_TOKENIZER_PATH", str(ONNX_DIR / "tokenizer.json"))

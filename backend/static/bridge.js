@@ -5,9 +5,13 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 async function api(path, opts = {}) {
+  const token = document.querySelector('meta[name="bridge-api-token"]')?.content || window.__BRIDGE_TOKEN__ || "";
+  const headers = new Headers(opts.headers);
+  headers.set("Content-Type", "application/json; charset=utf-8");
+  headers.set("Authorization", `Bearer ${token}`);
   const r = await fetch(path, {
-    headers: { "Content-Type": "application/json; charset=utf-8" },
     ...opts,
+    headers,
   });
   let body = null;
   try { body = await r.json(); } catch { /* non-json */ }

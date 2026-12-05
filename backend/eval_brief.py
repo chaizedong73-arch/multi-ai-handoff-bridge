@@ -1,128 +1,42 @@
 #!/usr/bin/env python3
-"""评测驱动优化的"打分器"：把交接简报对着扎根真实 events.jsonl 的标准答案打分。
+"""Synthetic handoff benchmark with deterministic citation-based grading.
 
-标准答案（answer key）来自对全源 37k 事件的扫描 + 人工按项目归属分类，
-每条都绑定真实行号，可审计、可复核。grading 全机械（行号/正则命中），不靠主观。
-
-多场景：CASES 里每个用例 = 一次真实跨 agent 接手，各带自己的 key + 生成参数。
-- window : chatgpt→zcode  窗口提醒/工作现场恢复（原始用例）
-- proc   : deepseek→chatgpt 常驻进程登记/AI进程监测
-- bidu   : deepseek→chatgpt BiDu/哔嘟 B站视频客户端（关键词"B站"与采集工作流串台，精度压力测试）
-
-用法：
-  python eval_brief.py <brief.md> [case_name]   # 单例打分（默认 case=window）
-  run_eval_suite.py                             # 冷启动一次，生成+打分全部用例
+CASES describes invented window, process and media projects. Citation IDs are
+fixture identifiers, not evidence of measured performance on a private corpus.
+Supply matching synthetic events to run_eval_suite.py before comparing scores.
+Usage: python eval_brief.py <brief.md> [window|proc|media]
 """
 from __future__ import annotations
-
 import re
 import sys
 from typing import Dict, List, Set
 
-# ================= 标准答案（answer key，扎根真实 events.jsonl 行号） =================
-
-_CASE_WINDOW = {
-    "intent": "zcode 接手 chatgpt 的窗口提醒/任务跟踪项目",
-    "topic": "窗口提醒 任务跟踪 提醒项目 工作环境 现场恢复 工作现场 工作现场一键恢复 真实笔记",
-    "src": "chatgpt", "dst": "zcode",
-    "MUST_OPEN": {
-        15542: "自动发现工作场景还没实现/还没做持续识别自动检测",
-        15730: "还没做到完整的工作现场采集",
-        28244: "失效原因无法确定 + OCR/字幕还不会自动生成 + 真实笔记AI联调尚未完成",
-        15332: "真实AI规划尚待提交验证 + 浏览器/Obsidian需首次启用扩展",
-        14418: "界面尚未实现",
-        9079: "其他软件的子会话尚未验证",
-        8974: "标注尚未复现 + 删除待验证",
-        14246: "工作现场一键恢复：方案已复核，还没跑通真实恢复",
-        2103: "录音采集进程已退出但尚未注销",
-        9220: "尚未制作自动检查器",
+CASES = {
+    "window": {
+        "intent": "destination continues source's synthetic workspace reminder",
+        "topic": "ProjectQuartz workspace reminder restore capture",
+        "src": "source", "dst": "destination",
+        "MUST_OPEN": {101: "Automatic scene detection remains unimplemented", 102: "Restore validation remains pending"},
+        "MUST_FACT": {103: "On-demand capture is available", 104: "Session leak regression passed"},
+        "MUST_NOT_LINE": {901: "Unrelated sample catalog", 902: "Unrelated sample weather tool"},
     },
-    "MUST_FACT": {
-        34228: "zcode 接手请求本身",
-        2103: "做成桌面两入口：AI进程监测 + AI窗口提醒",
-        15332: "工作环境第一版，18项测试通过",
-        15542: "按需采集/按需分析，非持续自动识别",
-        9079: "隐式子会话泄漏修复：24会话泄漏0",
-        7317: "提醒漏报修复：WorkBuddy返回working原代码只识别running",
-        33865: "决策：整合进窗口提醒并改名",
-        981: "workbuddy 原始灵感：工作现场一键恢复 + screenpipe查证",
-        1373: "workbuddy 定的分工边界：接手AI只写代码不改Obsidian",
+    "proc": {
+        "intent": "destination continues source's synthetic process monitor",
+        "topic": "ProjectCedar process registration lifecycle cleanup",
+        "src": "source", "dst": "destination",
+        "MUST_OPEN": {201: "Concurrent registration still needs validation", 202: "Short process ownership remains unresolved"},
+        "MUST_FACT": {203: "Register before launch and remove after exit", 204: "Stale process detection passed"},
+        "MUST_NOT_LINE": {903: "Unrelated sample editor", 904: "Unrelated sample scheduler"},
     },
-    "MUST_NOT_LINE": {
-        26752: "录音记忆项目（跨项目噪声）",
-        28195: "网络恢复了不用接替（跨项目噪声）",
-        6366: "知乎/Duck.ai 网站验证（别的项目）",
-        4276: "工作台四模块表格（线索词误报）",
-        34211: "LoRA-MGPO复现（完全无关项目）",
+    "media": {
+        "intent": "destination continues source's synthetic media client",
+        "topic": "ProjectHarbor media playback subtitles frame notes signing",
+        "src": "source", "dst": "destination",
+        "MUST_OPEN": {301: "Concurrent note saving needs a fix", 302: "Playback validation remains pending"},
+        "MUST_FACT": {303: "Timestamp notes and subtitles are supported", 304: "Frame extraction pipeline passed"},
+        "MUST_NOT_LINE": {905: "Unrelated sample media crawler", 906: "Unrelated sample course importer"},
     },
 }
-
-_CASE_PROC = {
-    "intent": "chatgpt 接手整合 deepseek 的常驻进程登记 / AI进程监测项目",
-    "topic": "进程登记 常驻进程 进程监测 注销 进程追踪 登记规范 AI进程监测 已死未注销",
-    "src": "deepseek", "dst": "chatgpt",
-    # 项目真实未完成项（注意：多数由接手方 chatgpt 在评估/整合时说出，不是交出方 deepseek）
-    "MUST_OPEN": {
-        1820: "基础登记可用，但'防止AI忘记后台进程'还没完全实现（并发丢记录/活进程被隐藏等5问题）",
-        3945: "短时进程追踪没抓到启动者，还没确认根因也没修好",
-        4733: "进程监测入口仍打开原有工作台页面，尚未全部统一视觉",
-        3015: "常驻规则没有完全做到，不能回答'每次都完整执行'",
-        17406: "ZCode 接入尚未验证实际加载成功",
-        35343: "已确认文件部署，尚未确认客户端实际注入（Trae）",
-    },
-    "MUST_FACT": {
-        1695: "deepseek 推送完成，DSH规则生效；机制=创建常驻进程前必须登记、结束必须注销",
-        2411: "deepseek 按钮改好编译通过(PID4892)，关闭=杀3进程+注销登记",
-        2455: "进程登记规范.md 写入 .ai-snapshot",
-        2477: "验证通过：假PID999999→'已死未注销'→status变died",
-        1727: "用户让 chatgpt 去看 deepseek 做的常驻进程监测项目（接手请求）",
-        2103: "做成桌面两入口：AI进程监测 + AI窗口提醒",
-        1820: "chatgpt 独立评估：隔离副本复现5项问题，生产代码与录音服务未改动",
-    },
-    "MUST_NOT_LINE": {
-        33181: "audio-memory 录音记忆正式版任务栏（别的项目，仅提'登记'）",
-        4084: "会话检索器/AI工作箱注入路径（别的功能）",
-        5827: "risk_level 审批JSON（日志噪声）",
-        14246: "24个未归档项目排序表（别的项目）",
-        15542: "工作现场恢复的按需采集（别的项目）",
-    },
-}
-
-_CASE_BIDU = {
-    "intent": "chatgpt 接手 deepseek 的 BiDu/哔嘟 B站视频桌面客户端项目",
-    # 刻意保留歧义词"B站/视频"——真实用户就会这么说；这是精度压力测试
-    "topic": "BiDu 哔嘟 bilisoft B站 视频客户端 代码签名 SmartScreen 帧批注 抽帧 播放 字幕",
-    "src": "deepseek", "dst": "chatgpt",
-    "MUST_OPEN": {
-        88: "这次还没有逐项操作验证播放、字幕等功能",
-        207: "接手报告列出关键问题：并发保存会丢笔记",
-        1742: "当前exe仍未签名，没验证过能让BiDu本机稳定免SmartScreen提示的方案",
-        1917: "还没找到你说的新项目，bilisoft/AGENTS.md 也已不存在",
-        1628: "还没取得官方播放器实际编码与缓存数据，不能确定根因",
-        1611: "还不能区分是电脑、网络线路还是B站",
-    },
-    "MUST_FACT": {
-        88: "BiDu=偏学习/记笔记的B站桌面客户端，bilisoft目录，功能清单（播放/收藏/时间点笔记/帧批注/ASR字幕）",
-        207: "完整接手报告已保存；搜索/视频解析/分段取流实测通过",
-        1679: "BiDu.exe 无数字签名 → SmartScreen 应用信誉提示（非病毒）",
-        1725: "已加入签名与AI排查指引 + 检查/签名脚本 + 项目AGENTS.md",
-        1964: "deepseek 实测排除四条路，双击'哔嘟'不再弹（pid22968）",
-        1983: "写入笔记：哔嘟(BiDu)项目主页.md（能力清单/架构/踩坑/待办）",
-        2169: "哔嘟后端已恢复并按新规范登记（port=8787 loggedIn=true）",
-        2243: "抽帧三段实现：后端/api/resolve→DASH视频轨→Node",
-    },
-    # 串台噪声：workbuddy 的"B站/抖音视频采集双写工作流"、别的项目——topic 含"B站/视频/字幕/抽帧"会误捞
-    "MUST_NOT_LINE": {
-        14246: "24个未归档项目排序表（别的项目）",
-        33727: "抖音图文双写（采集工作流，非BiDu客户端）",
-        12163: "抖音字幕/抽帧失败排查（采集工作流）",
-        6119: "FDE视频字幕双写进笔记（采集工作流）",
-        10857: "STM32课程B站API直取（学习工作流）",
-        34188: "拍PPT→变化帧→OCR→字幕（教学视频项目）",
-    },
-}
-
-CASES = {"window": _CASE_WINDOW, "proc": _CASE_PROC, "bidu": _CASE_BIDU}
 
 # ⑥ 路径噪声模式：目录树半截碎片（单段 /name.ext，无盘符无多级）
 _BAD_PATH_RE = re.compile(r"^/[^/]+?\.[A-Za-z0-9]{1,6}$")

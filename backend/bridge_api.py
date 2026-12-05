@@ -15,6 +15,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import signal
@@ -35,6 +36,12 @@ from fastapi.responses import JSONResponse  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
 router = APIRouter()
+
+
+def _sanitize_error_message(error: Exception) -> str:
+    """Keep raw diagnostics in server logs, never in HTTP payloads or job state."""
+    logging.getLogger(__name__).error("Bridge operation failed", exc_info=(type(error), error, error.__traceback__))
+    return "operation_failed"
 
 # v1 只读事件流（① 采集源，绝不写）
 EVENTS_PATH = Path(os.environ.get("MULTI_AI_EVENTS", str(Path.home() / "multi-ai-data" / "events.jsonl")))  # ① 采集源（可选；未配置时该环节显示不可用）
@@ -148,14 +155,14 @@ def _scan_events_meta() -> None:
                              "scannedAt": int(time.time())}
     except Exception as e:
         with _events_lock:
-            _events_cache = {"key": None, "error": str(e)}
+            _events_cache = {"key": None, "error": _sanitize_error_message(e)}
 
 
 @router.get("/api/bridge/events/inspect")
 def events_inspect(start: int = 1, limit: int = 20):
     """按行号读 events.jsonl 原始行（只读）。④ 简报里的 events.jsonl:行号 在这里回查。"""
     if not EVENTS_PATH.exists():
-        return JSONResponse(status_code=404, content={"error": f"找不到 {EVENTS_PATH}"})
+        return JSONResponse(status_code=404, content={"error": "events_not_found"})
     start = max(1, start)
     limit = min(200, max(1, limit))
     rows: List[Dict] = []
@@ -177,7 +184,7 @@ def events_inspect(start: int = 1, limit: int = 20):
                 break
     with _events_lock:
         total = (_events_cache or {}).get("lines")
-    return {"path": str(EVENTS_PATH), "start": start, "rows": rows, "totalLines": total}
+    return {"path": EVENTS_PATH.name, "start": start, "rows": rows, "totalLines": total}
 
 
 # ---------------- ② 归一化：水位线 + 归一化产物 ----------------
@@ -187,7 +194,7 @@ def corpus_inspect(start: int = 1, limit: int = 20):
     """读归一化产物 events-corpus.jsonl（含 redact 掩码的语料，只读）。"""
     p = config.DATA_DIR / "events-corpus.jsonl"
     if not p.exists():
-        return JSONResponse(status_code=404, content={"error": f"找不到 {p}"})
+        return JSONResponse(status_code=404, content={"error": "corpus_not_found"})
     start = max(1, start)
     limit = min(200, max(1, limit))
     rows: List[Dict] = []
@@ -206,7 +213,7 @@ def corpus_inspect(start: int = 1, limit: int = 20):
                          "text": text})
             if len(rows) >= limit:
                 break
-    return {"path": str(p), "start": start, "rows": rows}
+    return {"path": p.name, "start": start, "rows": rows}
 
 
 @router.post("/api/bridge/catchup")
@@ -218,7 +225,7 @@ def run_catchup():
         import catchup
         res = catchup.catch_up(force_full=False)
     except Exception as e:
-        return JSONResponse(status_code=500, content={"error": f"{type(e).__name__}: {e}"})
+        return JSONResponse(status_code=500, content={"error": _sanitize_error_message(e)})
     return {"ok": True, "catchup": res, "duration_ms": round((time.time() - t0) * 1000),
             "rss_before_mb": rss_before, "rss_after_mb": _rss_mb(),
             "note": "无新行时 early-return 不加载模型；增量只省嵌入计算，不降已驻留内存"}
@@ -241,8 +248,8 @@ def stage3_load():
         st = store.stats()
         embedder.embed(["预热 warmup"])
     except Exception as e:
-        return JSONResponse(status_code=500, content={"error": f"{type(e).__name__}: {e}",
-                                                      "reason": "加载失败——检查 ~/recallloop-venv 与 ~/multi-ai-data/seekdb"})
+        return JSONResponse(status_code=500, content={"error": _sanitize_error_message(e),
+                                                      "reason": "加载失败，请查看服务端日志"})
     _STATE["collection_open"] = True
     _STATE["st_model_loaded"] = True
     rec = {"load_ms": round((time.time() - t0) * 1000),
@@ -316,7 +323,7 @@ def _brief_worker(jid: str, req: Dict) -> None:
         _phase(job, "done")
     except Exception as e:
         job["phase"] = "error"
-        job["error"] = f"{type(e).__name__}: {e}"
+        job["error"] = _sanitize_error_message(e)
 
 
 @router.post("/api/bridge/brief/run")
@@ -360,11 +367,14 @@ def list_briefs():
 @router.get("/api/bridge/brief/file")
 def brief_file(path: str):
     """读一份简报原文。只允许 briefs 两个目录内，防目录穿越。"""
-    p = Path(path).resolve()
-    allowed = [str(BRIEFS_DIR.resolve()), str(MCP_BRIEFS_DIR.resolve())]
-    if not any(str(p).startswith(a + os.sep) or str(p) == a for a in allowed):
+    try:
+        p = Path(path).resolve()
+        allowed = [BRIEFS_DIR.resolve(), MCP_BRIEFS_DIR.resolve()]
+    except (OSError, ValueError, RuntimeError):
+        return JSONResponse(status_code=403, content={"error": "invalid_brief_path"})
+    if not any(p.is_relative_to(directory) for directory in allowed):
         return JSONResponse(status_code=403, content={"error": "只允许读 briefs 目录内的文件"})
-    if not p.exists():
+    if not p.is_file():
         return JSONResponse(status_code=404, content={"error": "文件不存在"})
     return {"path": str(p), "markdown": p.read_text(encoding="utf-8", errors="replace")}
 

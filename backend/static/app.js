@@ -8,9 +8,13 @@ let LIVE = false;
 
 // ---------- 通用 ----------
 async function api(path, opts = {}) {
+  const token = document.querySelector('meta[name="bridge-api-token"]')?.content || window.__BRIDGE_TOKEN__ || "";
+  const headers = new Headers(opts.headers);
+  headers.set("Content-Type", "application/json");
+  headers.set("Authorization", `Bearer ${token}`);
   const res = await fetch(path, {
-    headers: { "Content-Type": "application/json" },
     ...opts,
+    headers,
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   });
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);

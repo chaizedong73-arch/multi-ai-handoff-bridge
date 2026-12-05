@@ -45,7 +45,7 @@ _DEFAULT_CUES = [
     "没有完全", "不能完全", "不能回答", "不能保证", "不算解决", "没有实际",
     "没有验证", "没验证", "仍未", "没修好", "没有修好", "没抓到", "没有抓到",
     "会丢", "丢记录", "丢笔记", "未确认", "没确认", "还没有", "没找到",
-    # 0.7.2 补（录音记忆首考 ④ 漏掉 11 月线头的词形）：未签名 / 还需试 / 待试
+    # 0.7.2 补（示例资料首考 ④ 漏掉 11 月线头的词形）：未签名 / 还需试 / 待试
     "未签名", "还需", "待试",
 ]
 _OPEN_CUES = [c for c in os.environ.get("MULTI_AI_OPEN_CUES", "").split(",") if c.strip()] or _DEFAULT_CUES
@@ -63,7 +63,7 @@ _TOKEN_RULES: List[Tuple[str, "re.Pattern"]] = [
     ("url",   re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*://" + _URL_BODY + r"+")),
     ("unc",   re.compile(r"\\\\[^\s<>\"'|?*]+?\." + _EXT + r"(?![A-Za-z0-9])")),
     ("win",   re.compile(r"[A-Za-z]:[\\/](?:" + _SEG + r"+[\\/])*" + _SEG + r"+?\." + _EXT + r"(?![A-Za-z0-9])", re.I)),
-    # posix 要求≥2段，杜绝目录树里 "/项目主页.md" 这种半截碎片
+    # posix 要求≥2段，杜绝目录树里 "/README.md" 这种半截碎片
     ("posix", re.compile(r"(?:/[\w.\-]+){2,}\." + _EXT + r"(?![A-Za-z0-9])", re.I)),
 ]
 _URL_TRAIL = ".,;:!?)]}'\""
@@ -191,7 +191,7 @@ def _corpus_idf(kws: List[str]):
 
     df=含该词的会话数，N=会话总数。返回 (idf, N, df, ident)：
     ident = 「识别性词」= df ≤ max(2, 7%N) 的词——只出现在极少数会话，是项目的
-    专属标识（哔嘟/bilisoft/进程监测）。泛词（B站 df9/字幕 df12/播放 df13）不入 ident。
+    专属标识（ProjectHarbor/媒体客户端/进程监测）。泛词（B站 df9/字幕 df12/播放 df13）不入 ident。
     锚会话质量只按 ident 累加，避免"大会话靠泛词刷屏"被误判成锚。
     """
     cs = _corpus_sessions()
@@ -214,7 +214,7 @@ def _detect_anchors(dedup: "_Dedup", kws: List[str], dbg_tag: str = "", owners: 
 
     owners=None 对全池评分；传入 owner 集合时只在该 owner 的消息内评锚——
     0.7.2 实测修复：接手方当前大会话会在全局质量上压垮交出方会话、吸走全部锚，
-    交出方近 10 天的成果因此进不了②③④（录音记忆首考 before 38.9/100 的根因）。
+    交出方近 10 天的成果因此进不了②③④（示例资料首考 before 38.9/100 的根因）。
     build_brief 对 src/dst 各跑一次保底锚并集。
     """
     msgs = [r for r in dedup.all() if _kind(r) == "message"
@@ -302,7 +302,7 @@ def _pc_write(intent: str, topic: str, src, dst, md: str, out_path: str) -> Opti
             objective=f"交接简报：{topic}",
             state=[{"text": f"intent={intent}；产物={out_path}", "citations": cits}],
             disposition="continuable",
-            next_action={"text": "接手方按简报④未解决线头继续，终审对照 vault 维护日志", "citations": cits},
+            next_action={"text": "接手方按简报④未解决线头继续，终审对照 项目维护日志", "citations": cits},
             omissions=[{"text": "简报为机械检索线索（无 LLM 综合），非终稿", "citation": None}])
         return {"entry_id": (rec.get("citation") or {}).get("entry_id"),
                 "artifact_id": (art.get("resp") or {}).get("artifact_id")}
@@ -356,7 +356,7 @@ def _mine_open(dedup: _Dedup, anchors: set, kws: List[str],
     里的"尚未"多是误报，仍排除。
     相关性双闸：事件属于锚会话，或该小句自身命中 topic 词。
     这样能保住串台会话里真属于本项目的那一句（如 01a0c29a 的"真实笔记 AI 联调"），
-    又能挡掉别的项目的完成汇报（如知乎/Duck.ai 网站验证）。
+    又能挡掉别的项目的完成汇报（如示例网站验证）。
     """
     owners = {o for o in (src, dst) if o}
     items: List[Dict] = []
@@ -585,7 +585,7 @@ def build_brief(intent: str, topic: str, src: Optional[str], dst: Optional[str],
             sk = _sid(r)
             _ident_hits[sk] = _ident_hits.get(sk, 0) + 1
     # 会话标题命中识别词 = 2 条证据（标题是用户给整场对话定的主题，比单条正文更强；
-    # 实测安卓/配对会话标题「排查录音记忆项目网关联动问题」正文里反而没有「录音记忆」字样）。
+    # 实测安卓/配对会话标题「排查示例资料项目网关联动问题」正文里反而没有「示例资料」字样）。
     try:
         _sess_titles = {s.get("sessionKey", ""): (s.get("title", "") or "") for s in store.list_sessions()}
     except Exception:
