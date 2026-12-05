@@ -1,167 +1,187 @@
-# 多AI交接桥 (Multi-AI Handoff Bridge)
+# Multi-AI Handoff Bridge
 
-> 把 A agent 干过的事，送到 B agent 手里——**跨产品、全本地、零额度、不上传任何数据**。
+<p align="left">
+  <strong>English</strong> · <a href="README.zh-CN.md">简体中文</a>
+</p>
 
-你同时用 ChatGPT、Codex、Claude、Trae 等多个 AI，它们的会话格式互相隔离，换手时新 AI 不知道旧 AI 干过什么。本桥自动读取各 agent 留在本机的公开会话记录，建一个可检索的证据库；接手方通过 MCP 工具 `get_handoff_brief` 按需生成一份《交接简报》——**每条都带原始日志行号，可回查核对**。
+<p align="left">
+  <img src="https://img.shields.io/badge/License-MIT-2ea44f?style=flat-square" alt="MIT License" />
+  <img src="https://img.shields.io/badge/MCP-stdio-0ea5e9?style=flat-square" alt="MCP stdio" />
+  <img src="https://img.shields.io/badge/LLM_Calls-0_(All--Local)-10b981?style=flat-square" alt="Zero LLM Calls" />
+  <img src="https://img.shields.io/badge/Peak_RAM-~0.5_GB-6366f1?style=flat-square" alt="Peak RAM ~0.5 GB" />
+  <img src="https://img.shields.io/badge/Eval-95.9%2F100-f59e0b?style=flat-square" alt="Eval 95.9/100" />
+</p>
 
-**按需冷启动、跑完即退，无常驻服务；全链路不调用任何 LLM、不联网上传，隐私数据不出本机。**
+> Hand off what **Agent A** just did to **Agent B** — **cross-product, all-local, zero API cost, zero data upload**.
 
-## 它是什么 / 不是什么（诚实边界）
+If you switch between multiple local AI coding agents (Codex CLI, WorkBuddy, DeepSeek Harness, Trae, ZCode, etc.), their session histories are completely siloed. Every handoff forces you to re-explain what was changed, what was decided, and what is still pending.
 
-| 能做（实测） | 不能做 |
+**Multi-AI Handoff Bridge** reads the local session logs left by each agent, builds a lightweight searchable evidence store, and exposes an on-demand MCP tool (`get_handoff_brief`) that returns a structured **Handoff Brief** — **every item grounded with its original `events.jsonl:line` citation for instant verification**.
+
+**Cold-start on demand and exits cleanly (no background daemon). Zero LLM calls in the pipeline. Nothing leaves your machine.**
+
+<p align="center">
+  <img src="assets/architecture-handoff.svg" alt="Multi-AI Handoff Bridge 4-stage local pipeline" width="100%" />
+</p>
+
+---
+
+## Honest Boundaries: What It Is / Isn't
+
+| What It Does (Verified) | What It Does Not Do |
 |---|---|
-| 跨产品采集会话与文件操作证据（redact 掩码） | 不做实时共享记忆（agents 不写共享存储） |
-| 增量懒补（行偏移水位线，无新行不耗资源） | 不做任务派发/消息（等 A2A 生态，见 Roadmap） |
-| 三路混合检索（向量+关键词+结构化过滤） | 简报无 LLM 综合——**是线索+出处，不是终稿** |
-| 交接简报：意图/成果/决策/未完成线头/路径/时间线/待办 | 长线项目历史召回有上限（实测 78.9/100，见验收） |
-| 行号回查（控制台/API 可逐条核对原始事件） | 封闭产品（如 ChatGPT 桌面版）需配套事件监控器采集 |
+| Cross-product read-only capture of sessions & file operations (with secret redaction) | Not real-time shared memory (agents do not write to a shared store) |
+| Incremental lazy catch-up (line-offset watermarks; zero work when idle) | Not task dispatch / messaging (waiting for A2A ecosystem; see Roadmap) |
+| 3-way hybrid retrieval (vector + keyword + structured filters) | No LLM synthesis — **delivers grounded clues + citations, not polished prose** |
+| Structured brief: intent, outcomes, decisions, open threads, paths, timeline, Git evidence | Very long-horizon project recall has an upper bound (measured 78.9/100 on long-tail benchmark) |
+| Line-level traceability (`events.jsonl:line` inspectable via console or API) | Closed desktop apps (e.g., ChatGPT Desktop) require an external event watcher |
 
-**验收数据**：3 用例回归评测 94.6/100；真实交接场景硬验收：录音记忆项目 100/100、任务提醒项目 78.9/100（答案 key 机械打分、行号扎根原始日志）。全程内存 ~0.5GB 峰值、生成一份简报约 5-8 秒。
+**Measured Benchmarks**:
+- **Regression suite (3 cases)**: **95.9 / 100** average (`100.0 / 94.3 / 93.3`, 18 unit tests green as of `v0.7.6`)
+- **Attribution isolation**: **100%** source-agent attribution, **0%** external cross-agent leakage
+- **Real handoff tests**: `100/100` on active short/mid-range projects; `78.9/100` on long-horizon history (mechanical answer-key scoring grounded in raw log line numbers)
+- **Footprint**: `~0.5 GB` peak RAM (`~470 MB` with default `light` numpy backend, zero PyTorch), **5–8 seconds** per brief
 
-## 架构（四个环节，全部可检查）
+---
 
+## 4-Stage Inspectable Architecture
+
+```text
+1. Ingest     ingest/export-corpus.mjs — read-only export of local agent sessions (with secret redaction)
+                 └─ optional: external event watcher events.jsonl (incremental catch-up)
+2. Normalize  events_to_corpus.py — idempotent JSONL corpus with line-offset watermarks
+3. Retrieve   store_light.py — docs.jsonl + emb.npy + pure numpy fusion (zero PyTorch)
+                 └─ embeddings: local ONNX (int8 default; optional fp32 bit-compatible with ST)
+4. Brief      handoff_brief.py — structured Handoff Brief with events.jsonl:line citations + optional Git/changelog evidence
 ```
-① 采集   ingest/export-corpus.mjs 只读导出各 agent 公开会话（redact 掩码）
-            └─ 可选：外部事件监控器的 events.jsonl（增量懒补）
-② 归一化  events_to_corpus.py → 语料 JSONL（水位线幂等）
-③ 检索   store_light.py：docs.jsonl + emb.npy + numpy 融合（零 torch）
-            └─ 嵌入：ONNX（默认 int8，可选 fp32 与 ST 语义逐位一致）
-④ 简报   handoff_brief.py → 《交接简报》（分八节，每条带 events.jsonl:行号）
-```
 
-存储后端默认 `light`（纯 numpy，~470MB）；保留 `MULTI_AI_STORE=seekdb` 旧路径作对照。
+Default storage backend is `light` (pure `numpy`, `~470 MB`); legacy `MULTI_AI_STORE=seekdb` remains available for comparison.
 
-## 快速开始
+---
 
-前提：Windows + WSL2（Ubuntu 等含 python3、node）。
+## Quick Start
+
+**Prerequisites**: Windows + WSL2 (Ubuntu with `python3` and `node`).
 
 ```bash
-# WSL 内，仓库根目录
-bash install.sh                                  # venv + 依赖 + 嵌入模型(int8) + 自检
+# Inside WSL, at the repository root
+bash install.sh                                  # creates venv + installs deps + int8 ONNX model + self-check
 
-# 采集你本机的 agent 会话（内置：DeepSeek Harness / WorkBuddy / Codex CLI）
+# Export local agent sessions (built-in: DeepSeek Harness / WorkBuddy / Codex CLI)
 node ingest/export-corpus.mjs --out ingest/out/corpus.jsonl
 
-# 导入检索库（首次全量；此后可用 catchup 增量）
+# Import into the local search store (full import once; incremental catch-up afterwards)
 "$HOME/handoff-bridge-venv/bin/python" backend/importer.py
 
-# 试一份简报
+# Generate a sample handoff brief
 "$HOME/handoff-bridge-venv/bin/python" backend/handoff_brief.py \
-  --intent "B 接手 A 的某项目" --topic "项目名 关键词" --src agentA --dst agentB \
+  --intent "Agent B takes over project X from Agent A" \
+  --topic "project-name keywords" --src agentA --dst agentB \
   --out /tmp/brief.md
 ```
 
-人工检查界面（可选）：Windows 侧双击 `start-bridge.cmd` → `http://localhost:8765`，四个环节逐项可查、简报引用可逐条回查原始事件。`stop-bridge.cmd` 停止。
+**Optional Inspection Console**: Double-click `start-bridge.cmd` on Windows and open `http://localhost:8765` to inspect all four pipeline stages and trace any citation back to its raw log line. Stop with `stop-bridge.cmd`.
 
-### 让 AI 直接调用（推荐）
+---
 
-注册 MCP 工具 `get_handoff_brief`（参数：`src`=交出方、`dst`=接手方、`topic`=主题关键词、`intent`=接手意图），AI 在接手场景自动调用，无需启动引擎：
+## Connect via MCP (Recommended)
+
+Register the stdio MCP tool `get_handoff_brief` (parameters: `src`, `dst`, `topic`, `intent`, optional `repo_dirs`). The receiving AI invokes it automatically on handoff without needing a running background service:
 
 <details>
-<summary>ZCode（<code>~/.zcode/cli/config.json</code> → mcp.servers）</summary>
+<summary>Codex CLI (<code>~/.codex/config.toml</code>)</summary>
+
+```toml
+[mcp_servers.handoff-bridge]
+command = "node"
+args = ["<repo-path>/mcp/handoff-bridge-mcp.mjs"]
+env = { HB_AGENT = "codex", HB_TIMEOUT_MS = "300000" }
+```
+</details>
+
+<details>
+<summary>ZCode (<code>~/.zcode/cli/config.json</code> → <code>mcp.servers</code>)</summary>
 
 ```json
 "handoff-bridge": {
   "command": "node",
-  "args": ["<仓库路径>/mcp/handoff-bridge-mcp.mjs"],
+  "args": ["<repo-path>/mcp/handoff-bridge-mcp.mjs"],
   "env": { "HB_AGENT": "zcode", "HB_TIMEOUT_MS": "300000" }
 }
 ```
 </details>
 
 <details>
-<summary>Codex CLI（<code>~/.codex/config.toml</code>）</summary>
-
-```toml
-[mcp_servers.handoff-bridge]
-command = "node"
-args = ["<仓库路径>/mcp/handoff-bridge-mcp.mjs"]
-env = { HB_AGENT = "codex", HB_TIMEOUT_MS = "300000" }
-```
-</details>
-
-<details>
-<summary>Trae / 其他 MCP 客户端（stdio MCP 通用格式）</summary>
+<summary>Trae / Generic stdio MCP Clients</summary>
 
 ```json
-{ "command": "node", "args": ["<仓库路径>/mcp/handoff-bridge-mcp.mjs"],
-  "env": { "HB_AGENT": "trae", "HB_TIMEOUT_MS": "300000" } }
+{
+  "command": "node",
+  "args": ["<repo-path>/mcp/handoff-bridge-mcp.mjs"],
+  "env": { "HB_AGENT": "trae", "HB_TIMEOUT_MS": "300000" }
+}
 ```
 </details>
 
-环境变量：`HB_CATCHUP=0` 关闭简报前增量补录；`MULTI_AI_EVENTS` 指向外部事件流（可选）；`HB_REGISTRY` 指向进程登记中心（可选，未配置则跳过登记）。
+**Useful Environment Variables**:
+- `HB_CATCHUP=0` — disable pre-brief incremental catch-up (recommended for read-only evals/audits)
+- `MULTI_AI_EVENTS` — path to an external `events.jsonl` stream (optional)
+- `HB_REPO_DIRS` / `--repo-dir` — attach read-only Git commit & changelog evidence (`HB_REPO_EVIDENCE=0` to disable)
+- `HB_REGISTRY` — optional process registry directory (skipped if unset)
 
-## 隐私立场
+---
 
-- 全部计算与数据留在本机；简报管道**不调用任何 LLM、不联网**（嵌入模型本地 ONNX 推理）
-- 采集器只读导出 agent 的**公开**会话与文件操作，带 redact 掩码；密钥类内容不入库
-- `events.jsonl`、语料、向量库全部落本机数据目录；本仓库不含任何用户数据
+## Privacy Stance
 
-## 采集器适配现状
+- **100% local**: No LLM calls, no telemetry, no cloud sync (embeddings run locally via ONNX).
+- **Read-only + redaction**: Secret patterns are masked before hitting the corpus; raw logs stay untouched.
+- **Zero user data in repo**: `events.jsonl`, corpus, and vector indices live strictly in your local data directory.
 
-内置：**DeepSeek Harness / WorkBuddy / Codex CLI** 三类本地 agent 会话。其他产品（Claude Code、ChatGPT 桌面版等）需要为它们的私有会话格式写适配器——欢迎 PR；`ingest/lib/session-index.mjs` 是适配器基座。
+---
 
-## Roadmap
+## Supported Agent Adapters
 
-- **本地小模型简报**：用本地 LLM（如 Qwen 4B 级）做简报综合，解决无 LLM 管道的条目级筛选上限（红线不破：仍本地、零额度）
-- **多产品采集器**：逐步内置更多 agent 的会话适配器
-- **A2A 接入**：协议生态成熟后，桥的证据层直接作为 agent 互任务的事实来源
+- **Built-in**: DeepSeek Harness, WorkBuddy, Codex CLI.
+- **Extensible**: Add adapters for Claude Code, Cursor, ChatGPT Desktop, or other local agents via `ingest/lib/session-index.mjs` — PRs welcome!
 
-## 版本
+---
 
-- **v0.7.2**（2026-11-12）：内存优化（light 后端，简报全链 1458MB→472MB）；实时性硬验收（时间窗检索 + 识别词会话归属）；MCP 接入 ZCode；本仓库首次公开发布。
-- 0.4.x-0.6.x 的演进细节见各 agent 维护记录（检索/简报/插件化/工作台模组化）。
+## Highlights & Changelog
 
-## License
+- **`v0.7.6`** (2026-12-04):
+  - **Strict attribution isolation**: Handoff sections display only `src`/`dst` agents with dedicated quota for the handing-off agent; 100% attribution accuracy and 0% cross-agent leakage.
+  - **Historical 14-day window & read-only fallback recall**: Automatically anchors historical projects to their latest active 14-day window; falls back read-only to raw event streams when needed (bounded at 64 MiB / 200k lines).
+  - **Read-only Git & changelog evidence (Section ⑩)**: Topic-filtered commits & maintenance logs (`--repo-dir` / `HB_REPO_DIRS` / MCP `repo_dirs`).
+  - **Hardened process lifecycle**: Independent `setsid --wait` process group with atomic PGID publication and verified `TERM/KILL` cleanup on timeout.
+  - **Verification**: 18 unit tests passing; 3-case regression average improved to **95.9 / 100**.
+- **`v0.7.2`** (2026-11-12): Memory footprint cut from 1458 MB → 472 MB (`light` backend), time-window retrieval, MCP integration, initial public release.
 
-MIT
+Run tests locally (inside WSL):
 
-<!--@GPT 2026-12-04T15:52-->
-## v0.7.6：归属隔离与可回溯历史窗口
-
-- ①~④ 与 ⑧ 仅展示交接双方；交出方成果独立标注、配额优先，外部 agent 留在 ⑤。
-- 历史项目按最新匹配活动计算末段 14 天窗口；近期项目沿用当前 14 天窗口，元信息记录 UTC 日期区间。
-- 生产索引缺少交出方成果时，从已有出处或 `MULTI_AI_EVENTS` 指定的原始事件流只读补召；不触发补录或改写索引。上限 64 MiB / 200,000 行 / 每端 120 项，仍可能截断超大事件流。
-- ⑩ 独立补充只读 Git/维护日志证据：`--repo-dir` 可重复、`HB_REPO_DIRS` 按平台路径分隔符配置、MCP 可选 `repo_dirs` 字符串数组。Qoder/Trae 可从已抽取且本地存在的路径自动发现；Windows 路径可在 WSL 映射。`--no-repo-evidence` 或 `HB_REPO_EVIDENCE=0` 禁用。
-- 补充层只展示来源，不判断提交或日志是否实现了需求；最多 3 仓库、每仓 120 次提交、3 个日志，每日志最大 128 KiB，超过跳过，Git 单次超时 3 秒。
-- MCP 0.7.6 保留原四参数契约；错误 stderr 正确展开，shell EXIT trap 清理临时文件。注册器可选，优先 `HB_REGISTRY`，否则探测同级工具目录。
-
-WSL 环境先读取 `~/handoff-bridge.env`。后端依次探测 `HB_BACKEND_WSL`、`HB_BACKEND_DIR`、`~/handoff-bridge/backend`、`~/hb-backend`、脚本相对 `../backend`；Python 依次探测 `HB_PY_WSL`、`HB_VENV_PY`、`~/handoff-bridge-venv/bin/python`、`~/recallloop-venv/bin/python`、`python3`。启动器按 main.py 校验并在默认安装路径之前优先当前源码 backend，安装脚本继续创建标准 handoff-bridge 虚拟环境。
-
-```sh
+```bash
 cd backend
 python -m unittest test_v076.py -v
 python run_eval_suite.py
-python eval_multi_agent.py --json-out after.json
-python eval_multi_agent.py --json-out after.json --baseline before.json --comparison-out comparison.md
 ```
 
-单元测试使用隔离临时数据，不需要模型；MCP shell 执行契约需要 bash 与 Node（Windows 原生运行会跳过 shell 执行部分，请在 WSL 运行）。真实检索评测需要已导入的数据及本地嵌入模型。MCP 日常默认仍启用 catchup；只读评测与生产库审计应设置 `HB_CATCHUP=0`。
-〔GPT·12-04 15:52〕
-<!--/@GPT-->
+---
 
-<!--@GPT 2026-12-04T16:01-->
-### v0.7.6 复核修订
+## Roadmap
 
-第⑩节按 topic 关键词匹配，只输出每仓最多8条提交与8条日志，总计最多24条；显式仓库零关键词命中时至多展示3条最近提交并注明未命中主题。自动发现仓库零命中时不输出。②成果按归属合并，每组标题只出现一次；未指定交接端时不强行分组。MCP候选路径安全展开 `$HOME/` 和 `~/` 前缀，不使用 eval。新增回归后共9项单测通过，原三例均分94.6不变。
-〔GPT·12-04 16:01〕
-<!--/@GPT-->
+- **Optional local small-LLM synthesis** (e.g., Qwen 4B class) to improve long-horizon summarization while keeping the all-local / zero-API-cost guarantee.
+- **More built-in session adapters** (Claude Code, Cursor, OpenCode, etc.).
+- **A2A integration** as the verifiable evidence layer once agent-to-agent protocols mature.
 
-<!--@GPT 2026-12-04T16:13-->
-### 独立评审后修订
+---
 
-16项测试通过，原三例100.0/94.3/93.3、均分95.9；补齐未来事件全局过滤、最新时间线配额、坏事件/超长行容错、安全日志读取、有界git流读取、进程组超时TERM/KILL确认退出、serve入口探测和结构化评测计数。真实1200ms父子超时清理测试与正常MCP调用均通过；四端详细采样见使用效果及VALIDATION。
-〔GPT·12-04 16:13〕
-<!--/@GPT-->
+## More Local-First AI Tools by Me
 
-<!--@GPT 2026-12-04T16:23-->
-### R2 两项边界收口
+| Project | Description |
+|---|---|
+| **[dsh-reading-comfort](https://github.com/chaizedong73-arch/dsh-reading-comfort)** | Pure CSS WorkBuddy-inspired light theme for DeepSeek Harness ([Live Demo](https://chaizedong73-arch.github.io/dsh-reading-comfort/)) |
+| **[agent-subtitle-workflow](https://github.com/chaizedong73-arch/agent-subtitle-workflow)** | Zero-setup AI Agent Skill for extracting audio/video subtitles with transparent cost control |
+| **[audio-memory](https://github.com/chaizedong73-arch/audio-memory)** | Local voice recording, transcription, PPT OCR & read-only MCP memory gateway |
 
-时间戳统一以本次简报生成时刻为上界，原始事件补召共享同一时刻；拒绝所有未来事件（无一天宽限），索引at=0兼容保留。新增一小时后高分成果测试同时覆盖索引与原始事件补召。
+## License
 
-整个启动器运行在 `setsid --wait` 独立进程组内，由组内启动器第一时间原子发布自身PGID；超时清理先原子发布cancel标记，再等PGID最多约3秒。执行Python前再次检查cancel，已发布PGID则TERM/KILL并确认组内无运行成员后才移除临时文件与注销登记；PGID一直未发布则明确返回清理未确认并保留cancel及登记，不能把缺少PID文件当作已退出。正常退出也保留PGID发布直到Node接到宿主关闭，避免正常退出与超时清理争抢元信息。
-
-18项单测全绿：1200ms常规超时验证父子进程终止；PGID发布前插入2秒延迟的真实Node端到端测试验证cancel阻止Python启动、启动器组已终止、零临时残留。原三例100.0/94.3/93.3，均分95.9；四端成果归属100%、外部误召0%，Qoder/Trae补充各8条。完整性能表以本次重新采样为准，正常MCP调用另行实测。
-
-〔GPT·12-04 16:23〕
-<!--/@GPT-->
+[MIT](LICENSE)
