@@ -1,0 +1,121 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 390" width="960" height="390" role="img" aria-label="Multi-AI Handoff Bridge Architecture">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0d1117"/>
+      <stop offset="100%" stop-color="#131924"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#10b981"/>
+      <stop offset="100%" stop-color="#38bdf8"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#64748b"/>
+    </marker>
+    <marker id="arrowGreen" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#10b981"/>
+    </marker>
+    <style>
+      .t-sans { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif; }
+      .t-mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    </style>
+  </defs>
+
+  <!-- Canvas -->
+  <rect x="0" y="0" width="960" height="390" rx="14" fill="url(#bg)" stroke="#263042" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="32" y="40" class="t-sans" fill="#f8fafc" font-size="19" font-weight="700">Multi-AI Handoff Bridge</text>
+  <text x="270" y="40" class="t-sans" fill="#94a3b8" font-size="13">All-Local · Zero LLM Calls · Verifiable Line-Number Citations</text>
+
+  <!-- Top Metric Pills -->
+  <rect x="650" y="20" width="90" height="26" rx="13" fill="#064e3b" stroke="#10b981" stroke-width="1"/>
+  <text x="695" y="37" text-anchor="middle" class="t-mono" fill="#6ee7b7" font-size="11.5" font-weight="600">0 API Cost</text>
+
+  <rect x="750" y="20" width="84" height="26" rx="13" fill="#1e293b" stroke="#38bdf8" stroke-width="1"/>
+  <text x="792" y="37" text-anchor="middle" class="t-mono" fill="#7dd3fc" font-size="11.5" font-weight="600">5–8s Brief</text>
+
+  <rect x="844" y="20" width="84" height="26" rx="13" fill="#1e293b" stroke="#475569" stroke-width="1"/>
+  <text x="886" y="37" text-anchor="middle" class="t-mono" fill="#cbd5e1" font-size="11.5" font-weight="600">~0.5GB RAM</text>
+
+  <line x1="32" y1="62" x2="928" y2="62" stroke="#1e293b" stroke-width="1"/>
+
+  <!-- Column 1: Local Agents -->
+  <rect x="32" y="82" width="196" height="248" rx="10" fill="#111827" stroke="#334155" stroke-width="1"/>
+  <text x="48" y="108" class="t-sans" fill="#e2e8f0" font-size="13" font-weight="700">ISOLATED LOCAL AGENTS</text>
+  <text x="48" y="126" class="t-sans" fill="#64748b" font-size="11">Separate session logs</text>
+
+  <rect x="48" y="142" width="164" height="34" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+  <text x="60" y="163" class="t-mono" fill="#e2e8f0" font-size="12">Codex CLI</text>
+
+  <rect x="48" y="186" width="164" height="34" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+  <text x="60" y="207" class="t-mono" fill="#e2e8f0" font-size="12">WorkBuddy</text>
+
+  <rect x="48" y="230" width="164" height="34" rx="6" fill="#1e293b" stroke="#334155" stroke-width="1"/>
+  <text x="60" y="251" class="t-mono" fill="#e2e8f0" font-size="12">DeepSeek Harness</text>
+
+  <rect x="48" y="274" width="164" height="38" rx="6" fill="#172033" stroke="#334155" stroke-dasharray="4 3" stroke-width="1"/>
+  <text x="60" y="292" class="t-mono" fill="#94a3b8" font-size="11">+ Git / Changelog</text>
+  <text x="60" y="306" class="t-mono" fill="#64748b" font-size="10.5">+ External events.jsonl</text>
+
+  <!-- Arrow 1 -> 2 -->
+  <line x1="228" y1="206" x2="266" y2="206" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Column 2: 4-Stage Local Pipeline -->
+  <rect x="272" y="82" width="356" height="248" rx="10" fill="#0f172a" stroke="#10b981" stroke-width="1.2"/>
+  <text x="288" y="108" class="t-sans" fill="#6ee7b7" font-size="13" font-weight="700">4-STAGE LOCAL EVIDENCE PIPELINE</text>
+  <text x="288" y="126" class="t-sans" fill="#64748b" font-size="11">Cold-start on demand · Exits cleanly · Zero network upload</text>
+
+  <!-- Step 1 -->
+  <rect x="288" y="140" width="324" height="40" rx="7" fill="#162133" stroke="#283548" stroke-width="1"/>
+  <rect x="296" y="148" width="24" height="24" rx="5" fill="#064e3b"/>
+  <text x="308" y="164" text-anchor="middle" class="t-mono" fill="#6ee7b7" font-size="11" font-weight="700">01</text>
+  <text x="330" y="157" class="t-sans" fill="#f1f5f9" font-size="12" font-weight="600">Read-Only Ingest + Redact</text>
+  <text x="330" y="172" class="t-mono" fill="#94a3b8" font-size="10.5">export-corpus.mjs · masks secrets before storage</text>
+
+  <!-- Step 2 -->
+  <rect x="288" y="186" width="324" height="40" rx="7" fill="#162133" stroke="#283548" stroke-width="1"/>
+  <rect x="296" y="194" width="24" height="24" rx="5" fill="#064e3b"/>
+  <text x="308" y="210" text-anchor="middle" class="t-mono" fill="#6ee7b7" font-size="11" font-weight="700">02</text>
+  <text x="330" y="203" class="t-sans" fill="#f1f5f9" font-size="12" font-weight="600">Incremental Normalize</text>
+  <text x="330" y="218" class="t-mono" fill="#94a3b8" font-size="10.5">events_to_corpus.py · line-offset watermark</text>
+
+  <!-- Step 3 -->
+  <rect x="288" y="232" width="324" height="40" rx="7" fill="#162133" stroke="#283548" stroke-width="1"/>
+  <rect x="296" y="240" width="24" height="24" rx="5" fill="#064e3b"/>
+  <text x="308" y="256" text-anchor="middle" class="t-mono" fill="#6ee7b7" font-size="11" font-weight="700">03</text>
+  <text x="330" y="249" class="t-sans" fill="#f1f5f9" font-size="12" font-weight="600">3-Way Hybrid Retrieval</text>
+  <text x="330" y="264" class="t-mono" fill="#94a3b8" font-size="10.5">numpy + ONNX int8 · vector + keyword + filters</text>
+
+  <!-- Step 4 -->
+  <rect x="288" y="278" width="324" height="40" rx="7" fill="#162133" stroke="#283548" stroke-width="1"/>
+  <rect x="296" y="286" width="24" height="24" rx="5" fill="#064e3b"/>
+  <text x="308" y="302" text-anchor="middle" class="t-mono" fill="#6ee7b7" font-size="11" font-weight="700">04</text>
+  <text x="330" y="295" class="t-sans" fill="#f1f5f9" font-size="12" font-weight="600">MCP Handoff Brief</text>
+  <text x="330" y="310" class="t-mono" fill="#94a3b8" font-size="10.5">get_handoff_brief · attribution isolation (v0.7.6)</text>
+
+  <!-- Arrow 2 -> 3 -->
+  <line x1="628" y1="206" x2="666" y2="206" stroke="#10b981" stroke-width="2" marker-end="url(#arrowGreen)"/>
+
+  <!-- Column 3: Receiving Agent & Verifiable Brief -->
+  <rect x="672" y="82" width="256" height="248" rx="10" fill="#111827" stroke="#38bdf8" stroke-width="1.2"/>
+  <text x="688" y="108" class="t-sans" fill="#7dd3fc" font-size="13" font-weight="700">RECEIVING AI AGENT (MCP)</text>
+  <text x="688" y="126" class="t-sans" fill="#64748b" font-size="11">Codex · ZCode · Trae · Any stdio MCP</text>
+
+  <!-- Mock Brief Card -->
+  <rect x="688" y="140" width="224" height="132" rx="7" fill="#0b1220" stroke="#1e3a5f" stroke-width="1"/>
+  <text x="700" y="160" class="t-mono" fill="#38bdf8" font-size="11.5" font-weight="700"># Handoff Brief (v0.7.6)</text>
+  <text x="700" y="180" class="t-mono" fill="#cbd5e1" font-size="10.5">- Intent &amp; Outcomes</text>
+  <text x="700" y="197" class="t-mono" fill="#cbd5e1" font-size="10.5">- Key Decisions &amp; Paths</text>
+  <text x="700" y="214" class="t-mono" fill="#cbd5e1" font-size="10.5">- Open Threads &amp; TODOs</text>
+  <text x="700" y="231" class="t-mono" fill="#cbd5e1" font-size="10.5">- Git / Changelog Evidence</text>
+  <text x="700" y="256" class="t-mono" fill="#34d399" font-size="10.5">[src] events.jsonl:4821</text>
+
+  <!-- Eval badge -->
+  <rect x="688" y="282" width="224" height="36" rx="7" fill="#064e3b" fill-opacity="0.45" stroke="#10b981" stroke-width="1"/>
+  <text x="800" y="298" text-anchor="middle" class="t-mono" fill="#a7f3d0" font-size="11" font-weight="700">Eval: 95.9 / 100 (18 tests green)</text>
+  <text x="800" y="312" text-anchor="middle" class="t-mono" fill="#6ee7b7" font-size="10">100% attribution · 0% cross-leak</text>
+
+  <!-- Footer strip -->
+  <text x="32" y="362" class="t-sans" fill="#64748b" font-size="11.5">MIT License · github.com/chaizedong73-arch/multi-ai-handoff-bridge</text>
+  <text x="928" y="362" text-anchor="end" class="t-mono" fill="#475569" font-size="11">No PyTorch · No Cloud · No Daemon</text>
+</svg>
