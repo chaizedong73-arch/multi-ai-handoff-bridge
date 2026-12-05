@@ -81,7 +81,7 @@ bash install.sh                      # venv + 依赖 + 嵌入模型(int8) + 自�
 | seekdb 模式 | 同上 | ✅ 真实 pyseekdb+ST：`written=12`；简报同 2425 bytes/4 引用；检索命中 2 条 | `demo-brief-seekdb.md` |
 | PowerContext（真实 Server 1.2.0） | 同上 | ✅ 双轮：第 1 次 `[pc] PowerContext 已记录 entry=… artifact=handoff`；第 2 次「历史交接记忆命中 4 条」且简报头部展示 | `demo-brief-powercontext-run1.md` / `-run2.md` |
 
-回归评测（改动后重跑）：3 用例 **94.6/100**（window 100 / proc 90.6 / bidu 93.3），与改动前一致。
+回归评测（改动后重跑）：3 用例 **94.6/100**（window 100 / proc 90.6 / media 93.3），与改动前一致。
 
 <!--@GPT 2026-12-04T15:52-->
 ## V6 · v0.7.6 验证（2026-12-04）
@@ -90,14 +90,14 @@ bash install.sh                      # venv + 依赖 + 嵌入模型(int8) + 自�
 |---|---:|---:|
 | window | 100.0 | 100.0 |
 | proc | 90.6 | 94.3 |
-| bidu | 93.3 | 93.3 |
+| media | 93.3 | 93.3 |
 | 平均 | 94.6 | 95.9 |
 
 `python -m unittest test_v076.py -v`：9 项通过，覆盖多端隔离/配额、历史窗口与未来时间戳、归属去重、索引缺失时只读原始事件补召、Git/日志与大小限制、⑩ 契约隔离、真实生成 shell 的 stderr/失败清理及 Python 回退。
 
 独立 Windows Node stdio 客户端实跑运行态 MCP：initialize 版本 0.7.6 → tools/list → zcode 到 antigravity 的 tools/call；ok=true，② 有 zcode finished，调用台账 ok=true，注册/注销完成，完成后 /tmp/hb-mcp-* 为零。设置 HB_CATCHUP=0，未更新生产索引。源码与运行态 SHA-256 一致，既有备份及同步前备份均存在。
 
-四端实测核心区第三方误召均为 0%，② 的交出方占比均为 100%。这个占比是输出归属纯度，不代表成果查全率或语义相关准确率；既有 proc 漏项、bidu 噪声仍未消除。历史命中采用②/③中早于固定截止日的引用次数，不是金标 Recall。仓库日志为原始证据，不能视作已验收功能。
+四端实测核心区第三方误召均为 0%，② 的交出方占比均为 100%。这个占比是输出归属纯度，不代表成果查全率或语义相关准确率；既有 proc 漏项、media 噪声仍未消除。历史命中采用②/③中早于固定截止日的引用次数，不是金标 Recall。仓库日志为原始证据，不能视作已验收功能。
 
 未覆盖：超上限事件/日志、异常宿主强杀或断电、所有安装环境组合、完整语义金标 Recall、多平台 GUI；PowerContext 实际 Server 复用不在本轮回归范围。
 〔GPT·12-04 15:52〕
@@ -119,7 +119,7 @@ bash install.sh                      # venv + 依赖 + 嵌入模型(int8) + 自�
 - MCP以setsid创建独立进程组；超时先TERM、最多约1秒等待，再KILL并再次确认无运行成员，才删临时文件和结束WSL宿主；无法确认则明确报错并保留登记。真实1200ms短超时测试含父子进程都忽略TERM，验证KILL升级、父子终止与零临时残留。僵尸表示已退出，不能执行或写盘，由宿主/init回收。
 - serve以main.py探测后端，优先显式环境、当前源码backend、标准安装与兼容路径，安全展开HOME/波浪线前缀；与MCP脚本入口探测职责不同。
 - 评测只统计结构化出处和第⑩节git/log证据行，正文中的伪owner/伪证据不计数。
-- 16项单测全绿；window100.0、proc94.3、bidu93.3，平均95.9（Before94.6）；四端成果归属100%、外部误召0%，Qoder/Trae仓库证据各8条。
+- 16项单测全绿；window100.0、proc94.3、media93.3，平均95.9（Before94.6）；四端成果归属100%、外部误召0%，Qoder/Trae仓库证据各8条。
 - 时间线不再承担古老事实保底；历史成果名额从20调为30，独立保留历史事实，避免最新时间线取代旧里程碑。未覆盖边界仍包括全量语义Recall、断电/宿主意外强杀及所有部署组合；本轮正常MCP真实调用成功。
 
 〔GPT·12-04 16:13〕

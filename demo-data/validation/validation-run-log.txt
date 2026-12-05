@@ -88,6 +88,6 @@ Server：`powercontext server run --host 127.0.0.1 --port 8000 --no-env-file`（
 case          total     open     fact    noise     path   struct
 window        100.0      100%      100%      100%      100%      100%
 proc           90.6       83%       86%      100%      100%      100%
-bidu           93.3      100%      100%       67%      100%      100%
+media           93.3      100%      100%       67%      100%      100%
 平均总分: 94.6 / 100
 ```

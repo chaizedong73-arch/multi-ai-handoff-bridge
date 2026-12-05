@@ -40,7 +40,7 @@ Qoder 账号 UID：⬜（按赛题要求只填提交表单，不写入仓库）
 
 - 改了什么：`backend/main.py` 加入 loopback Host/Origin/Referer 校验、Bearer 鉴权与控制台令牌注入；`backend/bridge_api.py` 隐藏异常详情并校验简报文件实际路径；`backend/static/index.html`、`app.js`、`bridge.js` 接入令牌；`serve-bridge.sh` 默认绑定 127.0.0.1。
 - 为什么：防止跨站调用、DNS rebinding、未授权读取或派工以及错误信息暴露本机路径。
-- 依据：WSL `/home/chaizedong/recallloop-venv/bin/python -m unittest` 验证 41/41（19 项既有回归 + 22 项安全契约），包含符号链接逃逸、404/500/503 脱敏和合法令牌访问。
+- 依据：WSL `~/recallloop-venv/bin/python -m unittest` 验证 41/41（19 项既有回归 + 22 项安全契约），包含符号链接逃逸、404/500/503 脱敏和合法令牌访问。
 - 影响面：所有 `/api/` 业务接口需要 `Authorization: Bearer <token>`；`/api/health` 仅返回状态与鉴权要求。令牌可由 `BRIDGE_API_TOKEN` 设置，否则每次服务初始化生成并写入数据目录的 `bridge-api.token`（POSIX 0600）；控制台自动读取注入的令牌。端口与额外本机来源分别使用 `BRIDGE_PORT`、`BRIDGE_ALLOWED_ORIGINS`。
 - 正文标记：本条为 `DEVLOG.md` 的 GPT 块 1 对；源代码归属以本次 Git 提交为准。评测、配置示例与使用效果中的私人名称和笔记路径已改成通用表述。
 - 待办 / 风险：`eval_brief.py` 现为合成样本，旧文档分数属于历史观测，不能当作新样本得分；`run_eval_suite.py` 需要配套合成事件语料。没有对真实用户语料执行评测，也没有重启正在使用的服务。

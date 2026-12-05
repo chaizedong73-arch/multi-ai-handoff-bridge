@@ -148,7 +148,7 @@ class SecurityTests(unittest.TestCase):
             self.assertNoPaths(r)
 
     def test_503_errors_sanitized(self):
-        error = RuntimeError(r"C:\Users\sample\secret /home/sample/private /mnt/c/data /Users/sample /root/private")
+        error = RuntimeError(r"C:\Users\demo\secret /home/sample/private /mnt/c/data /Users/sample /root/private")
         store = types.SimpleNamespace(list_sessions=Mock(side_effect=error), stats=Mock(side_effect=error),
             hybrid_search=Mock(side_effect=error), find_by_file=Mock(side_effect=error))
         with patch.dict(sys.modules, {"store": store}), self.assertLogs("bridge_api", level="ERROR"):
@@ -159,7 +159,7 @@ class SecurityTests(unittest.TestCase):
                 self.assertNoPaths(r)
 
     def test_500_errors_sanitized(self):
-        error = RuntimeError(r"C:\Users\sample\secret /home/sample /mnt/private")
+        error = RuntimeError(r"C:\Users\demo\secret /home/sample /mnt/private")
         with patch.dict(sys.modules, {"catchup": types.SimpleNamespace(catch_up=Mock(side_effect=error))}), \
                 self.assertLogs("bridge_api", level="ERROR"):
             r = self.client.post("/api/bridge/catchup", headers=self.auth)
@@ -173,7 +173,7 @@ class SecurityTests(unittest.TestCase):
 
     def test_background_error_sanitized(self):
         self.bridge._JOBS["test-error"] = {"phases": [], "startedAt": 0}
-        error = RuntimeError(r"C:\Users\sample /home/sample /mnt/private")
+        error = RuntimeError(r"C:\Users\demo /home/sample /mnt/private")
         with patch.dict(sys.modules, {"catchup": types.SimpleNamespace(catch_up=Mock(side_effect=error))}), \
                 self.assertLogs("bridge_api", level="ERROR"):
             self.bridge._brief_worker("test-error", {"catchup": True})
