@@ -19,6 +19,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import datetime as _dt
 import math
 import os
@@ -292,16 +293,19 @@ def _pc_write(intent: str, topic: str, src, dst, md: str, out_path: str) -> Opti
             return None
         rec = pc.remember(
             f"交接简报已生成：topic={topic}（{src}→{dst}）；intent={intent}；"
-            f"产物={out_path}（{len(md.encode('utf-8'))} bytes）。未完成线头见简报④。",
+            f"产物={out_path}（{len(md.encode('utf-8'))} bytes）；"
+            f"at={_dt.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}。未完成线头见简报④。",
             kind="working_note", reason="④交接简报落盘（PowerContext 记忆复用）")
+        cit = pc.memory_citation(rec.get("citation") or {})
+        cits = [cit] if cit else []  # 真服务端契约：state[*].citations 至少 1 条
         art = pc.create_handoff(
             objective=f"交接简报：{topic}",
-            state=[{"summary": f"intent={intent}；产物={out_path}", "citations": []}],
+            state=[{"text": f"intent={intent}；产物={out_path}", "citations": cits}],
             disposition="continuable",
-            next_action={"summary": "接手方按简报④未解决线头继续，终审对照 vault 维护日志"},
-            omissions=[{"summary": "简报为机械检索线索（无 LLM 综合），非终稿"}])
+            next_action={"text": "接手方按简报④未解决线头继续，终审对照 vault 维护日志", "citations": cits},
+            omissions=[{"text": "简报为机械检索线索（无 LLM 综合），非终稿", "citation": None}])
         return {"entry_id": (rec.get("citation") or {}).get("entry_id"),
-                "artifact_id": (art or {}).get("artifact_id")}
+                "artifact_id": (art.get("resp") or {}).get("artifact_id")}
     except Exception as e:
         print(f"[pc] PowerContext 记忆写入跳过（不致命）：{type(e).__name__}: {e}")
         return None
@@ -315,7 +319,7 @@ class _Dedup:
         self._seen: Dict[str, Dict] = {}
 
     def add(self, r: Dict) -> None:
-        key = _clean(r.get("text", ""))[:200]
+        key = _owner(r) + "|" + _clean(r.get("text", ""))[:200]
         if not key:
             return
         prev = self._seen.get(key)
@@ -403,7 +407,75 @@ def _line(r: Dict, maxlen: int = 320) -> str:
     return f"  - {txt}\n    ← {_cite(r)}  [{_owner(r)}/{_role(r)} score={r.get('score')}]"
 
 
-def build_brief(intent: str, topic: str, src: Optional[str], dst: Optional[str], pc_read: Optional[Dict] = None) -> str:
+def _read_missing_results(dedup, owners, kws, now=None):
+    """Read-only fallback for stale indexes with no owner result candidates.
+
+    Discover the original event stream from existing citations or an explicit
+    environment setting. Never call catchup or write the production index.
+    Work is bounded at 64 MiB / 200,000 lines and 120 matches per owner.
+    """
+    _NOW = _dt.datetime.now().timestamp() if now is None else now
+    missing = {o for o in owners if not any(_owner(r) == o and
+               _role(r) == "finished" and _topic_hit(r.get("text", ""), kws)
+               for r in dedup.all())}
+    if not missing:
+        return
+    candidates = [os.environ.get("MULTI_AI_EVENTS", "")]
+    candidates += [r.get("citation", {}).get("srcFile", "") for r in dedup.all()]
+    source = next((p for p in candidates if p and os.path.basename(p) == "events.jsonl"
+                   and os.path.isfile(p)), None)
+    if not source:
+        return
+    from events_to_corpus import redact, to_epoch
+    counts = dict.fromkeys(missing, 0)
+    read_bytes = 0
+    try:
+        with open(source, "rb") as stream:
+            for n in range(1, 200001):
+                raw = stream.readline(1024 * 1024 + 1)
+                if not raw:
+                    break
+                read_bytes += len(raw)
+                if read_bytes > 64 * 1024 * 1024:
+                    break
+                if len(raw) > 1024 * 1024:
+                    # Discard one oversized physical line in bounded chunks.
+                    while not raw.endswith(b"\n") and read_bytes <= 64 * 1024 * 1024:
+                        raw = stream.readline(64 * 1024)
+                        read_bytes += len(raw)
+                        if not raw:
+                            break
+                    continue
+                try:
+                    event = json.loads(raw)
+                except (ValueError, UnicodeDecodeError):
+                    continue
+                if not isinstance(event, dict):
+                    continue
+                owner = event.get("source")
+                role = event.get("kind")
+                if not isinstance(owner, str) or not isinstance(role, str):
+                    continue
+                if owner not in missing or counts[owner] >= 120 or role not in ("finished", "summary"):
+                    continue
+                text = " ".join(str(event.get(k) or "") for k in ("summary", "result", "reason"))
+                if not _topic_hit(text, kws):
+                    continue
+                at = to_epoch(str(event.get("at") or ""))
+                if not 0 < at <= _NOW:
+                    continue
+                dedup.add({"text": redact(text)[:6000], "score": 0.5,
+                           "meta": {"owner":owner, "role":role, "kind":"message",
+                                    "sessionKey":f"{owner}:{event.get('sessionId', '')}"},
+                           "citation": {"srcFile":source, "srcLine":n, "at":at}})
+                counts[owner] += 1
+                if all(count >= 120 for count in counts.values()):
+                    break
+    except OSError:
+        return
+
+
+def build_brief(intent: str, topic: str, src: Optional[str], dst: Optional[str], pc_read: Optional[Dict] = None, repo_dirs=None, repo_evidence: bool = True) -> str:
     _NOW = _dt.datetime.now().timestamp()
     _RECENT_CUT = _NOW - 14 * 86400  # 最近 14 天（0.7.2 实时性保障的窗口）
 
@@ -447,14 +519,52 @@ def build_brief(intent: str, topic: str, src: Optional[str], dst: Optional[str],
         q, own, k = facet[0], facet[1], facet[2]
         after = facet[3] if len(facet) > 3 else None
         for r in _retrieve(q, k, owner=own, after=after):
-            dedup.add(r)
+            if _at(r) <= _NOW:
+                dedup.add(r)
 
     kws = _topic_kws(topic)
-    anchors = _detect_anchors(dedup, kws, dbg_tag=topic[:24])
-    # 每 owner 保底锚（0.7.2）：全局锚容易被接手方当前大会话独占；
-    # src/dst 各自按同判据评一次锚并取并集，交出方的近期会话才浮得上来。
-    for _ow in {src, dst} - {None}:
-        anchors |= _detect_anchors(dedup, kws, dbg_tag=f"{topic[:12]}:{_ow}", owners={_ow})
+    _read_missing_results(dedup, {o for o in (src, dst) if o}, kws, now=_NOW)
+    pair_owners = {o for o in (src, dst) if o}
+    def paired(r):
+        return not pair_owners or _owner(r) in pair_owners
+
+    # Each owner competes only with its own sessions; global long conversations
+    # must never suppress the handing-off owner's anchors.
+    src_anchors = _detect_anchors(dedup, kws, owners={src}) if src else set()
+    dst_anchors = _detect_anchors(dedup, kws, owners={dst}) if dst else set()
+    other_owners = {_owner(r) for r in dedup.all()} - pair_owners
+    other_anchors = _detect_anchors(dedup, kws, owners=other_owners) if other_owners else set()
+    anchors = src_anchors | dst_anchors
+    if not pair_owners:
+        anchors |= other_anchors
+
+    hits = [r for r in dedup.all() if _kind(r) == "message"
+            and _topic_hit(r.get("text", ""), kws) and 0 < _at(r) <= _NOW]
+    pair_hits = [r for r in hits if paired(r)]
+    latest_at = max((_at(r) for r in (pair_hits or hits)), default=_NOW)
+    window_end = _NOW
+    window_mode = "近期窗口"
+    if latest_at < _RECENT_CUT:
+        _RECENT_CUT = latest_at - 14 * 86400
+        window_end = latest_at
+        window_mode = "项目末段相对窗口"
+        for owner in (pair_owners or {None}):
+            for r in _retrieve(topic, 180, owner=owner, after=_RECENT_CUT):
+                if _at(r) <= min(window_end, _NOW):
+                    dedup.add(r)
+        # Supplemented small sessions need the same owner-local anchor rule.
+        src_anchors |= _detect_anchors(dedup, kws, owners={src}) if src else set()
+        dst_anchors |= _detect_anchors(dedup, kws, owners={dst}) if dst else set()
+        anchors |= src_anchors | dst_anchors
+    window_label = f"{window_mode} {_fmt_at(_RECENT_CUT)} ~ {_fmt_at(window_end)} UTC"
+
+    def quota(items, limit):
+        # Reserve at least half for src before filling with the other party.
+        own = [r for r in items if src and _owner(r) == src]
+        rest = [r for r in items if not src or _owner(r) != src]
+        n = max((limit + 1) // 2, limit - len(rest))
+        chosen = own[:n] + rest[:max(0, limit - min(n, len(own)))]
+        return chosen
     HIGH = 0.55  # 非锚会话需高分才算相关；锚会话内低分事件也算（如 15730 score 0.39）
 
     # 0.7.2 会话归属判定：只用「识别性词」（全库低词频、项目专属，锚检测同一 idf 机制）
@@ -468,7 +578,7 @@ def build_brief(intent: str, topic: str, src: Optional[str], dst: Optional[str],
     # 「最近两周反复在谈本项目」才是归属证据。
     _ident_hits: Dict[str, int] = {}
     for r in dedup.all():
-        if _at(r) < _RECENT_CUT:
+        if not (_RECENT_CUT <= _at(r) <= window_end):
             continue
         t = (r.get("text", "") or "").lower()
         if any(k.lower() in t for k in _ident):
@@ -489,39 +599,41 @@ def build_brief(intent: str, topic: str, src: Optional[str], dst: Optional[str],
     def _recent_ok(r: Dict) -> bool:
         """最近 14 天条目的收录判据：所属会话被识别词命中（本项目会话），
         或自身相关分≥0.5（强相关兜底，覆盖识别词表述变体）。"""
-        return (_at(r) >= _RECENT_CUT
+        return (_RECENT_CUT <= _at(r) <= window_end
+                and (window_mode == "近期窗口" or _topic_hit(r.get("text", ""), list(_ident)))
                 and (_sid(r) in _ident_sessions
                      or r.get("score", 0) >= 0.5))
 
     def rel(r: Dict) -> bool:
-        return _sid(r) in anchors or r.get("score", 0) >= HIGH
+        return paired(r) and (_sid(r) in anchors or r.get("score", 0) >= HIGH)
 
     # ① 意图：必须命中 topic 关键词或高分（≥0.65），且相关（锚会话/高分）
     started = [r for r in dedup.take(lambda r: _role(r) == "started" and _kind(r) == "message" and rel(r), 12)
                if _topic_hit(r.get("text", ""), kws) or r.get("score", 0) >= 0.65]
     started = started[:4]
-    finished = dedup.take(lambda r: _role(r) == "finished" and _kind(r) == "message" and rel(r), 10)
+    finished = quota(dedup.take(lambda r: _role(r) == "finished" and _kind(r) == "message" and rel(r), 1000), 30)
     # 0.7.2 实时性保障：最近 14 天的成果单独成区，不被历史高分条目挤出②。
     # 门槛放宽（topic 命中或 score≥0.45），因为近期小会话拿不到锚、也常够不到 0.55。
     recent_finished = [r for r in dedup.all()
                        if _kind(r) == "message" and _role(r) == "finished"
-                       and _recent_ok(r)
+                       and paired(r) and _recent_ok(r)
                        and r["text"][:200] not in {_x.get("text", "")[:200] for _x in finished}]
     recent_finished.sort(key=_at, reverse=True)
-    recent_finished = recent_finished[:8]
+    recent_finished = quota(recent_finished, 8)
     decisions = dedup.take(lambda r: _role(r) == "summary" and _kind(r) == "message" and rel(r)
-                           and _topic_hit(r.get("text", ""), kws), 8)
+                           and _topic_hit(r.get("text", ""), kws), 1000)
+    decisions = quota(decisions, 8)
     recent_decisions = [r for r in dedup.all()
                         if _kind(r) == "message" and _role(r) == "summary"
-                        and _recent_ok(r)
+                        and paired(r) and _recent_ok(r)
                         and r["text"][:200] not in {_x.get("text", "")[:200] for _x in decisions}]
     recent_decisions.sort(key=_at, reverse=True)
-    recent_decisions = recent_decisions[:6]
+    recent_decisions = quota(recent_decisions, 6)
     typed_open = dedup.take(lambda r: _role(r) in ("interrupted", "failed") and _kind(r) == "message" and rel(r), 6)
     # ⑤ 跨 agent：本次双方之外、且属于锚会话的痕迹（含 started，保住 workbuddy 原始灵感）
     others = dedup.take(lambda r: _kind(r) == "message" and _owner(r) not in (src, dst)
                         and _role(r) in ("started", "finished", "summary")
-                        and _sid(r) in anchors, 8)
+                        and _sid(r) in other_anchors, 8)
     sessions = dedup.take(lambda r: _kind(r) == "session" and rel(r), 4)
 
     open_items = _mine_open(dedup, anchors, kws, src, dst, recent_cut=_RECENT_CUT)
@@ -543,14 +655,15 @@ def build_brief(intent: str, topic: str, src: Optional[str], dst: Optional[str],
                 urls.append(u)
 
     timeline = dedup.take(lambda r: _kind(r) == "message" and _role(r) in ("started", "finished", "failed", "interrupted")
-                          and _sid(r) in anchors, 40)
+                          and paired(r) and _sid(r) in anchors
+                          and (_topic_hit(r.get("text", ""), list(_ident)) or r.get("score", 0) >= HIGH), 1000)
     # 0.7.2：时间线并入最近 14 天的相关事件（小会话无锚也要在时间线留痕），去重后按时间排。
     _tl_seen = {_sid(r) + "|" + _clean(r.get("text", ""))[:60] for r in timeline}
     _recent_tl = [r for r in dedup.all()
                   if _kind(r) == "message" and _role(r) in ("started", "finished", "failed", "interrupted")
-                  and _recent_ok(r)
+                  and paired(r) and _recent_ok(r)
                   and _sid(r) + "|" + _clean(r.get("text", ""))[:60] not in _tl_seen]
-    timeline = timeline + _recent_tl[:12]
+    timeline = quota(sorted(timeline + _recent_tl, key=_at, reverse=True), 20)
     timeline.sort(key=_at)
 
     L: List[str] = []
@@ -559,6 +672,7 @@ def build_brief(intent: str, topic: str, src: Optional[str], dst: Optional[str],
     L.append(f"- **接手意图**：{intent}")
     L.append(f"- **交出方 → 接手方**：{src or '(不限)'} → {dst or '(不限)'}")
     L.append(f"- **检索主题**：{topic}")
+    L.append(f"- **生效时间窗**：{window_label}")
     L.append(f"- **锚定会话**：{len(anchors)} 个（topic 命中质量达阈值=项目核心；只 name-drop 一两次的串台会话被排除）")
     L.append(f"- **语料库**：{config.COLLECTION_NAME}（真实 events.jsonl 全量 6 agent）")
     L.append(f"- **生成时间**：{_dt.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}（按需冷启动，非常驻）")
@@ -581,21 +695,31 @@ def build_brief(intent: str, topic: str, src: Optional[str], dst: Optional[str],
 
     section("① 项目意图 / 交接请求（已锚定 topic）", started, "无强相关 started 事件")
     L.append("## ② 已完成的工作（真实结果）")
-    if recent_finished:
-        L.append("  【最近 14 天成果（0.7.2 实时性保障，小会话无锚也在列）】")
-        for r in recent_finished:
-            L.append(_line(r))
-        L.append("")
-    if finished:
-        L.append("  【历史成果（按相关分）】")
-        for r in finished:
-            L.append(_line(r))
+    def result_groups(items):
+        if not src or not dst:
+            for r in items:
+                L.append(_line(r))
+            return
+        else:
+            groups = [(f"交出方 {src} 成果", [r for r in items if _owner(r) == src]),
+                      (f"接手方 {dst} 相关成果", [r for r in items if _owner(r) != src])]
+        for title, rows in groups:
+            if rows:
+                L.append(f"  【{title}】")
+                for r in rows:
+                    L.append(_line(r))
+
+    # One ownership heading per group across the complete results section.
+    combined = recent_finished + finished
+    if combined:
+        L.append(f"  【{window_label} 优先，其后为历史成果】")
+        result_groups(combined)
     if not recent_finished and not finished:
         L.append("  （无 finished 结果）")
     L.append("")
     L.append("## ③ 关键决策 / 结论")
     if recent_decisions:
-        L.append("  【最近 14 天决策（0.7.2 实时性保障）】")
+        L.append(f"  【{window_label} 决策】")
         for r in recent_decisions:
             L.append(_line(r))
         L.append("")
@@ -670,6 +794,13 @@ def build_brief(intent: str, topic: str, src: Optional[str], dst: Optional[str],
     else:
         L.append("  - （无足够信息推导，请接手方先读 ②③）")
     L.append("")
+    if repo_evidence and os.environ.get("HB_REPO_EVIDENCE", "1") != "0":
+        from repo_evidence import collect_evidence
+        explicit = list(repo_dirs or [])
+        explicit += [p for p in os.environ.get("HB_REPO_DIRS", "").split(os.pathsep) if p]
+        extra = collect_evidence(explicit, paths if src in {"trae", "qoder"} else [], kws=kws)
+        if extra:
+            L.extend(["## ⑩ 补充仓库与维护日志证据（只读 Git / 维护日志，零 LLM）", *extra, ""])
     return "\n".join(L)
 
 
@@ -680,6 +811,8 @@ def main() -> None:
     ap.add_argument("--src", default=None)
     ap.add_argument("--dst", default=None)
     ap.add_argument("--out", default=None)
+    ap.add_argument("--repo-dir", action="append", default=[])
+    ap.add_argument("--no-repo-evidence", action="store_true")
     ap.add_argument("--catchup", action="store_true",
                     help="生成前先按水位线增量补录 events.jsonl 新事件（同进程，模型只加载一次）")
     ap.add_argument("--full", action="store_true",
@@ -699,7 +832,7 @@ def main() -> None:
     pc_read = _pc_read(a.topic)
     if pc_read:
         print(f"[pc] 历史交接记忆命中 {len(pc_read['hits'])} 条（写入简报头部）")
-    md = build_brief(a.intent, a.topic, a.src, a.dst, pc_read=pc_read)
+    md = build_brief(a.intent, a.topic, a.src, a.dst, pc_read=pc_read, repo_dirs=a.repo_dir, repo_evidence=not a.no_repo_evidence)
     out = a.out or os.path.join(str(config.DATA_DIR), "briefs", "handoff-brief.md")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:

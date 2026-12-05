@@ -12,3 +12,6 @@ _eval_*
 _brief_*
 _probe*
 .DS_Store
+_anchor_dbg.txt
+call-ledger.jsonl
+mcp/tmp/

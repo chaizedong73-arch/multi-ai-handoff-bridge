@@ -115,3 +115,53 @@ env = { HB_AGENT = "codex", HB_TIMEOUT_MS = "300000" }
 ## License
 
 MIT
+
+<!--@GPT 2026-12-04T15:52-->
+## v0.7.6：归属隔离与可回溯历史窗口
+
+- ①~④ 与 ⑧ 仅展示交接双方；交出方成果独立标注、配额优先，外部 agent 留在 ⑤。
+- 历史项目按最新匹配活动计算末段 14 天窗口；近期项目沿用当前 14 天窗口，元信息记录 UTC 日期区间。
+- 生产索引缺少交出方成果时，从已有出处或 `MULTI_AI_EVENTS` 指定的原始事件流只读补召；不触发补录或改写索引。上限 64 MiB / 200,000 行 / 每端 120 项，仍可能截断超大事件流。
+- ⑩ 独立补充只读 Git/维护日志证据：`--repo-dir` 可重复、`HB_REPO_DIRS` 按平台路径分隔符配置、MCP 可选 `repo_dirs` 字符串数组。Qoder/Trae 可从已抽取且本地存在的路径自动发现；Windows 路径可在 WSL 映射。`--no-repo-evidence` 或 `HB_REPO_EVIDENCE=0` 禁用。
+- 补充层只展示来源，不判断提交或日志是否实现了需求；最多 3 仓库、每仓 120 次提交、3 个日志，每日志最大 128 KiB，超过跳过，Git 单次超时 3 秒。
+- MCP 0.7.6 保留原四参数契约；错误 stderr 正确展开，shell EXIT trap 清理临时文件。注册器可选，优先 `HB_REGISTRY`，否则探测同级工具目录。
+
+WSL 环境先读取 `~/handoff-bridge.env`。后端依次探测 `HB_BACKEND_WSL`、`HB_BACKEND_DIR`、`~/handoff-bridge/backend`、`~/hb-backend`、脚本相对 `../backend`；Python 依次探测 `HB_PY_WSL`、`HB_VENV_PY`、`~/handoff-bridge-venv/bin/python`、`~/recallloop-venv/bin/python`、`python3`。启动器按 main.py 校验并在默认安装路径之前优先当前源码 backend，安装脚本继续创建标准 handoff-bridge 虚拟环境。
+
+```sh
+cd backend
+python -m unittest test_v076.py -v
+python run_eval_suite.py
+python eval_multi_agent.py --json-out after.json
+python eval_multi_agent.py --json-out after.json --baseline before.json --comparison-out comparison.md
+```
+
+单元测试使用隔离临时数据，不需要模型；MCP shell 执行契约需要 bash 与 Node（Windows 原生运行会跳过 shell 执行部分，请在 WSL 运行）。真实检索评测需要已导入的数据及本地嵌入模型。MCP 日常默认仍启用 catchup；只读评测与生产库审计应设置 `HB_CATCHUP=0`。
+〔GPT·12-04 15:52〕
+<!--/@GPT-->
+
+<!--@GPT 2026-12-04T16:01-->
+### v0.7.6 复核修订
+
+第⑩节按 topic 关键词匹配，只输出每仓最多8条提交与8条日志，总计最多24条；显式仓库零关键词命中时至多展示3条最近提交并注明未命中主题。自动发现仓库零命中时不输出。②成果按归属合并，每组标题只出现一次；未指定交接端时不强行分组。MCP候选路径安全展开 `$HOME/` 和 `~/` 前缀，不使用 eval。新增回归后共9项单测通过，原三例均分94.6不变。
+〔GPT·12-04 16:01〕
+<!--/@GPT-->
+
+<!--@GPT 2026-12-04T16:13-->
+### 独立评审后修订
+
+16项测试通过，原三例100.0/94.3/93.3、均分95.9；补齐未来事件全局过滤、最新时间线配额、坏事件/超长行容错、安全日志读取、有界git流读取、进程组超时TERM/KILL确认退出、serve入口探测和结构化评测计数。真实1200ms父子超时清理测试与正常MCP调用均通过；四端详细采样见使用效果及VALIDATION。
+〔GPT·12-04 16:13〕
+<!--/@GPT-->
+
+<!--@GPT 2026-12-04T16:23-->
+### R2 两项边界收口
+
+时间戳统一以本次简报生成时刻为上界，原始事件补召共享同一时刻；拒绝所有未来事件（无一天宽限），索引at=0兼容保留。新增一小时后高分成果测试同时覆盖索引与原始事件补召。
+
+整个启动器运行在 `setsid --wait` 独立进程组内，由组内启动器第一时间原子发布自身PGID；超时清理先原子发布cancel标记，再等PGID最多约3秒。执行Python前再次检查cancel，已发布PGID则TERM/KILL并确认组内无运行成员后才移除临时文件与注销登记；PGID一直未发布则明确返回清理未确认并保留cancel及登记，不能把缺少PID文件当作已退出。正常退出也保留PGID发布直到Node接到宿主关闭，避免正常退出与超时清理争抢元信息。
+
+18项单测全绿：1200ms常规超时验证父子进程终止；PGID发布前插入2秒延迟的真实Node端到端测试验证cancel阻止Python启动、启动器组已终止、零临时残留。原三例100.0/94.3/93.3，均分95.9；四端成果归属100%、外部误召0%，Qoder/Trae补充各8条。完整性能表以本次重新采样为准，正常MCP调用另行实测。
+
+〔GPT·12-04 16:23〕
+<!--/@GPT-->
