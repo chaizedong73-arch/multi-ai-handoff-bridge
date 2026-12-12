@@ -1,0 +1,215 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="760" viewBox="0 0 1120 760" font-family="Segoe UI, Microsoft YaHei, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#0f172a"/>
+<text x="32" y="42" fill="#f8fafc" font-size="22" font-weight="700">Project C · 48h Spike: 10×3 Fault Injection Recovery &amp; Failure Distribution</text>
+<text x="32" y="66" fill="#94a3b8" font-size="12">Commit 47e1793 | 10 Real Tasks × 3 Failure Classes (30 Cells) | Determinism: 30/30 (100%) | Verdict: CONTINUE</text>
+<rect x="32" y="84" width="252" height="74" rx="8" fill="#1e293b" stroke="#ef4444" stroke-width="1.5"/>
+<text x="46" y="106" fill="#94a3b8" font-size="11">Raw Baseline Recovery</text>
+<text x="46" y="132" fill="#ef4444" font-size="21" font-weight="700">0.0%</text>
+<text x="46" y="150" fill="#cbd5e1" font-size="10">0/30 | Crashes: 17</text>
+<rect x="300" y="84" width="252" height="74" rx="8" fill="#1e293b" stroke="#10b981" stroke-width="1.5"/>
+<text x="314" y="106" fill="#94a3b8" font-size="11">Guarded Policy Recovery</text>
+<text x="314" y="132" fill="#10b981" font-size="21" font-weight="700">56.7%</text>
+<text x="314" y="150" fill="#cbd5e1" font-size="10">17/30 | Crashes: 0 | Closed: 9</text>
+<rect x="568" y="84" width="252" height="74" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
+<text x="582" y="106" fill="#94a3b8" font-size="11">Determinism (2 Runs)</text>
+<text x="582" y="132" fill="#38bdf8" font-size="21" font-weight="700">100.0%</text>
+<text x="582" y="150" fill="#cbd5e1" font-size="10">30/30 identical cells</text>
+<rect x="836" y="84" width="252" height="74" rx="8" fill="#1e293b" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="850" y="106" fill="#94a3b8" font-size="11">Latency P50 / P95 (Guarded)</text>
+<text x="850" y="132" fill="#a78bfa" font-size="21" font-weight="700">2326 / 6948 ms</text>
+<text x="850" y="150" fill="#cbd5e1" font-size="10">Raw P95: 73170 ms | concurrency=1</text>
+<rect x="32" y="176" width="540" height="456" rx="8" fill="#1e293b"/>
+<text x="48" y="202" fill="#f8fafc" font-size="14" font-weight="700">10×3 Recovery Matrix (Raw v0.7.6  vs  Guarded Multi-Strategy)</text>
+<text x="155" y="222" fill="#f87171" font-size="11" font-weight="600">--- RAW BASELINE ---</text>
+<text x="382" y="222" fill="#34d399" font-size="11" font-weight="600">--- GUARDED POLICY ---</text>
+<text x="142" y="240" fill="#94a3b8" font-size="10" text-anchor="middle">Timeout</text>
+<text x="214" y="240" fill="#94a3b8" font-size="10" text-anchor="middle">BadJSON</text>
+<text x="286" y="240" fill="#94a3b8" font-size="10" text-anchor="middle">Overflow</text>
+<text x="376" y="240" fill="#94a3b8" font-size="10" text-anchor="middle">Timeout</text>
+<text x="448" y="240" fill="#94a3b8" font-size="10" text-anchor="middle">BadJSON</text>
+<text x="520" y="240" fill="#94a3b8" font-size="10" text-anchor="middle">Overflow</text>
+<text x="48" y="270" fill="#e2e8f0" font-size="11" font-weight="600">T01 (L1)</text>
+<rect x="112" y="252" width="64" height="26" rx="4" fill="#ef4444" fill-opacity="0.88"/>
+<text x="144" y="269" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">CRASH</text>
+<rect x="346" y="252" width="64" height="26" rx="4" fill="#10b981" fill-opacity="0.88"/>
+<text x="378" y="269" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">OK</text>
+<rect x="184" y="252" width="64" height="26" rx="4" fill="#ef4444" fill-opacity="0.88"/>
+<text x="216" y="269" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">CRASH</text>
+<rect x="418" y="252" width="64" height="26" rx="4" fill="#10b981" fill-opacity="0.88"/>
+<text x="450" y="269" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">OK</text>
+<rect x="256" y="252" width="64" height="26" rx="4" fill="#f97316" fill-opacity="0.88"/>
+<text x="288" y="269" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">FAIL</text>
+<rect x="490" y="252" width="64" height="26" rx="4" fill="#10b981" fill-opacity="0.88"/>
+<text x="522" y="269" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">OK</text>
+<text x="48" y="304" fill="#e2e8f0" font-size="11" font-weight="600">T02 (L1)</text>
+<rect x="112" y="286" width="64" height="26" rx="4" fill="#ef4444" fill-opacity="0.88"/>
+<text x="144" y="303" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">CRASH</text>
+<rect x="346" y="286" width="64" height="26" rx="4" fill="#10b981" fill-opacity="0.88"/>
+<text x="378" y="303" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">OK</text>
+<rect x="184" y="286" width="64" height="26" rx="4" fill="#ef4444" fill-opacity="0.88"/>
+<text x="216" y="303" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">CRASH</text>
+<rect x="418" y="286" width="64" height="26" rx="4" fill="#10b981" fill-opacity="0.88"/>
+<text x="450" y="303" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">OK</text>
+<rect x="256" y="286" width="64" height="26" rx="4" fill="#f97316" fill-opacity="0.88"/>
+<text x="288" y="303" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">FAIL</text>
+<rect x="490" y="286" width="64" height="26" rx="4" fill="#10b981" fill-opacity="0.88"/>
+<text x="522" y="303" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">OK</text>
+<text x="48" y="338" fill="#e2e8f0" font-size="11" font-weight="600">T03 (L1)</text>
+<rect x="112" y="320" width="64" height="26" rx="4" fill="#ef4444" fill-opacity="0.88"/>
+<text x="144" y="337" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">CRASH</text>
+<rect x="346" y="320" width="64" height="26" rx="4" fill="#10b981" fill-opacity="0.88"/>
+<text x="378" y="337" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">OK</text>
+<rect x="184" y="320" width="64" height="26" rx="4" fill="#ef4444" fill-opacity="0.88"/>
+<text x="216" y="337" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">CRASH</text>
+<rect x="418" y="320" width="64" height="26" rx="4" fill="#10b981" fill-opacity="0.88"/>
+<text x="450" y="337" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">OK</text>
+<rect x="256" y="320" width="64" height="26" rx="4" fill="#f97316" fill-opacity="0.88"/>
+<text x="288" y="337" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">FAIL</text>
+<rect x="490" y="320" width="64" height="26" rx="4" fill="#10b981" fill-opacity="0.88"/>
+<text x="522" y="337" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">OK</text>
+<text x="48" y="372" fill="#e2e8f0" font-size="11" font-weight="600">T04 (L1)</text>
+<rect x="112" y="354" width="64" height="26" rx="4" fill="#ef4444" fill-opacity="0.88"/>
+<text x="144" y="371" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">CRASH</text>
+<rect x="346" y="354" width="64" height="26" rx="4" fill="#10b981" fill-opacity="0.88"/>
+<text x="378" y="371" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">OK</text>
+<rect x="184" y="354" width="64" height="26" rx="4" fill="#ef4444" fill-opacity="0.88"/>
+<text x="216" y="371" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">CRASH</text>
+<rect x="418" y="354" width="64" height="26" rx="4" fill="#10b981" fill-opacity="0.88"/>
+<text x="450" y="371" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">OK</text>
+<rect x="256" y="354" width="64" height="26" rx="4" fill="#f97316" fill-opacity="0.88"/>
+<text x="288" y="371" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">FAIL</text>
+<rect x="490" y="354" width="64" height="26" rx="4" fill="#10b981" fill-opacity="0.88"/>
+<text x="522" y="371" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">OK</text>
+<text x="48" y="406" fill="#e2e8f0" font-size="11" font-weight="600">T05 (L2)</text>
+<rect x="112" y="388" width="64" height="26" rx="4" fill="#ef4444" fill-opacity="0.88"/>
+<text x="144" y="405" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">CRASH</text>
+<rect x="346" y="388" width="64" height="26" rx="4" fill="#10b981" fill-opacity="0.88"/>
+<text x="378" y="405" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">OK</text>
+<rect x="184" y="388" width="64" height="26" rx="4" fill="#f97316" fill-opacity="0.88"/>
+<text x="216" y="405" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">FAIL</text>
+<rect x="418" y="388" width="64" height="26" rx="4" fill="#f97316" fill-opacity="0.88"/>
+<text x="450" y="405" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">FAIL</text>
+<rect x="256" y="388" width="64" height="26" rx="4" fill="#f97316" fill-opacity="0.88"/>
+<text x="288" y="405" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">FAIL</text>
+<rect x="490" y="388" width="64" height="26" rx="4" fill="#f59e0b" fill-opacity="0.88"/>
+<text x="522" y="405" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">CLOSED</text>
+<text x="48" y="440" fill="#e2e8f0" font-size="11" font-weight="600">T06 (L2)</text>
+<rect x="112" y="422" width="64" height="26" rx="4" fill="#ef4444" fill-opacity="0.88"/>
+<text x="144" y="439" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">CRASH</text>
+<rect x="346" y="422" width="64" height="26" rx="4" fill="#10b981" fill-opacity="0.88"/>
+<text x="378" y="439" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">OK</text>
+<rect x="184" y="422" width="64" height="26" rx="4" fill="#f97316" fill-opacity="0.88"/>
+<text x="216" y="439" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">FAIL</text>
+<rect x="418" y="422" width="64" height="26" rx="4" fill="#f97316" fill-opacity="0.88"/>
+<text x="450" y="439" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">FAIL</text>
+<rect x="256" y="422" width="64" height="26" rx="4" fill="#f97316" fill-opacity="0.88"/>
+<text x="288" y="439" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">FAIL</text>
+<rect x="490" y="422" width="64" height="26" rx="4" fill="#f59e0b" fill-opacity="0.88"/>
+<text x="522" y="439" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">CLOSED</text>
+<text x="48" y="474" fill="#e2e8f0" font-size="11" font-weight="600">T07 (L2)</text>
+<rect x="112" y="456" width="64" height="26" rx="4" fill="#ef4444" fill-opacity="0.88"/>
+<text x="144" y="473" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">CRASH</text>
+<rect x="346" y="456" width="64" height="26" rx="4" fill="#10b981" fill-opacity="0.88"/>
+<text x="378" y="473" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">OK</text>
+<rect x="184" y="456" width="64" height="26" rx="4" fill="#f97316" fill-opacity="0.88"/>
+<text x="216" y="473" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">FAIL</text>
+<rect x="418" y="456" width="64" height="26" rx="4" fill="#f97316" fill-opacity="0.88"/>
+<text x="450" y="473" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">FAIL</text>
+<rect x="256" y="456" width="64" height="26" rx="4" fill="#f97316" fill-opacity="0.88"/>
+<text x="288" y="473" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">FAIL</text>
+<rect x="490" y="456" width="64" height="26" rx="4" fill="#f59e0b" fill-opacity="0.88"/>
+<text x="522" y="473" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">CLOSED</text>
+<text x="48" y="508" fill="#e2e8f0" font-size="11" font-weight="600">T08 (L3)</text>
+<rect x="112" y="490" width="64" height="26" rx="4" fill="#ef4444" fill-opacity="0.88"/>
+<text x="144" y="507" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">CRASH</text>
+<rect x="346" y="490" width="64" height="26" rx="4" fill="#f59e0b" fill-opacity="0.88"/>
+<text x="378" y="507" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">CLOSED</text>
+<rect x="184" y="490" width="64" height="26" rx="4" fill="#ef4444" fill-opacity="0.88"/>
+<text x="216" y="507" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">CRASH</text>
+<rect x="418" y="490" width="64" height="26" rx="4" fill="#f59e0b" fill-opacity="0.88"/>
+<text x="450" y="507" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">CLOSED</text>
+<rect x="256" y="490" width="64" height="26" rx="4" fill="#f97316" fill-opacity="0.88"/>
+<text x="288" y="507" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">FAIL</text>
+<rect x="490" y="490" width="64" height="26" rx="4" fill="#f97316" fill-opacity="0.88"/>
+<text x="522" y="507" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">FAIL</text>
+<text x="48" y="542" fill="#e2e8f0" font-size="11" font-weight="600">T09 (L3)</text>
+<rect x="112" y="524" width="64" height="26" rx="4" fill="#ef4444" fill-opacity="0.88"/>
+<text x="144" y="541" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">CRASH</text>
+<rect x="346" y="524" width="64" height="26" rx="4" fill="#f59e0b" fill-opacity="0.88"/>
+<text x="378" y="541" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">CLOSED</text>
+<rect x="184" y="524" width="64" height="26" rx="4" fill="#ef4444" fill-opacity="0.88"/>
+<text x="216" y="541" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">CRASH</text>
+<rect x="418" y="524" width="64" height="26" rx="4" fill="#f59e0b" fill-opacity="0.88"/>
+<text x="450" y="541" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">CLOSED</text>
+<rect x="256" y="524" width="64" height="26" rx="4" fill="#f97316" fill-opacity="0.88"/>
+<text x="288" y="541" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">FAIL</text>
+<rect x="490" y="524" width="64" height="26" rx="4" fill="#10b981" fill-opacity="0.88"/>
+<text x="522" y="541" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">OK</text>
+<text x="48" y="576" fill="#e2e8f0" font-size="11" font-weight="600">T10 (L3)</text>
+<rect x="112" y="558" width="64" height="26" rx="4" fill="#ef4444" fill-opacity="0.88"/>
+<text x="144" y="575" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">CRASH</text>
+<rect x="346" y="558" width="64" height="26" rx="4" fill="#f59e0b" fill-opacity="0.88"/>
+<text x="378" y="575" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">CLOSED</text>
+<rect x="184" y="558" width="64" height="26" rx="4" fill="#ef4444" fill-opacity="0.88"/>
+<text x="216" y="575" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">CRASH</text>
+<rect x="418" y="558" width="64" height="26" rx="4" fill="#f59e0b" fill-opacity="0.88"/>
+<text x="450" y="575" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">CLOSED</text>
+<rect x="256" y="558" width="64" height="26" rx="4" fill="#f97316" fill-opacity="0.88"/>
+<text x="288" y="575" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">FAIL</text>
+<rect x="490" y="558" width="64" height="26" rx="4" fill="#10b981" fill-opacity="0.88"/>
+<text x="522" y="575" fill="#0f172a" font-size="10" font-weight="700" text-anchor="middle">OK</text>
+<rect x="48" y="589" width="10" height="10" rx="2" fill="#10b981"/>
+<text x="64" y="598" fill="#cbd5e1" font-size="10">OK: Recovered + Verified</text>
+<rect x="298" y="589" width="10" height="10" rx="2" fill="#f59e0b"/>
+<text x="314" y="598" fill="#cbd5e1" font-size="10">CLOSED: Safe Fail-Closed</text>
+<rect x="48" y="607" width="10" height="10" rx="2" fill="#f97316"/>
+<text x="64" y="616" fill="#cbd5e1" font-size="10">FAIL: Bad Output/Overflow</text>
+<rect x="298" y="607" width="10" height="10" rx="2" fill="#ef4444"/>
+<text x="314" y="616" fill="#cbd5e1" font-size="10">CRASH: Unhandled Exception</text>
+<rect x="590" y="176" width="498" height="214" rx="8" fill="#1e293b"/>
+<text x="606" y="202" fill="#f8fafc" font-size="14" font-weight="700">Recovery Rate by Fault Class (Raw vs Guarded)</text>
+<text x="606" y="236" fill="#e2e8f0" font-size="11" font-weight="600">tool_timeout</text>
+<rect x="750" y="224" width="2" height="14" rx="3" fill="#ef4444"/>
+<text x="758" y="235" fill="#fca5a5" font-size="10">Raw 0% (0/10)</text>
+<rect x="750" y="242" width="182" height="14" rx="3" fill="#10b981"/>
+<text x="938" y="253" fill="#6ee7b7" font-size="10">Guarded 70% (7/10)</text>
+<text x="606" y="288" fill="#e2e8f0" font-size="11" font-weight="600">malformed_json</text>
+<rect x="750" y="276" width="2" height="14" rx="3" fill="#ef4444"/>
+<text x="758" y="287" fill="#fca5a5" font-size="10">Raw 0% (0/10)</text>
+<rect x="750" y="294" width="104" height="14" rx="3" fill="#10b981"/>
+<text x="860" y="305" fill="#6ee7b7" font-size="10">Guarded 40% (4/10)</text>
+<text x="606" y="340" fill="#e2e8f0" font-size="11" font-weight="600">context_overflow</text>
+<rect x="750" y="328" width="2" height="14" rx="3" fill="#ef4444"/>
+<text x="758" y="339" fill="#fca5a5" font-size="10">Raw 0% (0/10)</text>
+<rect x="750" y="346" width="156" height="14" rx="3" fill="#10b981"/>
+<text x="912" y="357" fill="#6ee7b7" font-size="10">Guarded 60% (6/10)</text>
+<rect x="590" y="406" width="498" height="226" rx="8" fill="#1e293b"/>
+<text x="606" y="432" fill="#f8fafc" font-size="14" font-weight="700">Failure Taxonomy Distribution (Raw vs Guarded Failures)</text>
+<text x="606" y="464" fill="#cbd5e1" font-size="10">F3_TOOL_TIMEOUT</text>
+<rect x="786" y="452" width="160" height="9" rx="2" fill="#f87171"/>
+<rect x="786" y="463" width="48" height="9" rx="2" fill="#fbbf24"/>
+<text x="956" y="464" fill="#94a3b8" font-size="10">Raw:10  Grd:3</text>
+<text x="606" y="492" fill="#cbd5e1" font-size="10">F4_CONTEXT_OVERFLOW</text>
+<rect x="786" y="480" width="160" height="9" rx="2" fill="#f87171"/>
+<rect x="786" y="491" width="16" height="9" rx="2" fill="#fbbf24"/>
+<text x="956" y="492" fill="#94a3b8" font-size="10">Raw:10  Grd:1</text>
+<text x="606" y="520" fill="#cbd5e1" font-size="10">F1_TOOL_CALL_ERROR</text>
+<rect x="786" y="508" width="64" height="9" rx="2" fill="#f87171"/>
+<text x="956" y="520" fill="#94a3b8" font-size="10">Raw:4  Grd:0</text>
+<text x="606" y="548" fill="#cbd5e1" font-size="10">F10_CITATION_UNGROUNDED</text>
+<rect x="786" y="536" width="48" height="9" rx="2" fill="#f87171"/>
+<rect x="786" y="547" width="48" height="9" rx="2" fill="#fbbf24"/>
+<text x="956" y="548" fill="#94a3b8" font-size="10">Raw:3  Grd:3</text>
+<text x="606" y="576" fill="#cbd5e1" font-size="10">F2_MALFORMED_JSON</text>
+<rect x="786" y="564" width="48" height="9" rx="2" fill="#f87171"/>
+<rect x="786" y="575" width="48" height="9" rx="2" fill="#fbbf24"/>
+<text x="956" y="576" fill="#94a3b8" font-size="10">Raw:3  Grd:3</text>
+<text x="606" y="604" fill="#cbd5e1" font-size="10">F7_EMPTY_RETRIEVAL</text>
+<rect x="786" y="603" width="48" height="9" rx="2" fill="#fbbf24"/>
+<text x="956" y="604" fill="#94a3b8" font-size="10">Raw:0  Grd:3</text>
+<rect x="32" y="648" width="1056" height="86" rx="8" fill="#1e293b"/>
+<text x="48" y="672" fill="#38bdf8" font-size="11" font-weight="700">Mandatory Triplet (Hardware / Concurrency / Input Distribution)</text>
+<text x="48" y="692" fill="#cbd5e1" font-size="10">Hardware: AMD Ryzen 7 8745HS w/ Radeon 780M Graphics (12 cores) | RAM 9.7 GB | CPU-only ONNX 1.32.0 (intra=1,inter=1) | Python 3.14.4</text>
+<text x="48" y="709" fill="#cbd5e1" font-size="10">Concurrency: 1 (seq) | Input Chars (30 cells): min=22, P50=46.0, P95=58623.9, max=74200 | Corpus: 3963 blocks / 58559 raw lines</text>
+<text x="48" y="726" fill="#34d399" font-size="10" font-weight="600">Kill Check: Determinism=100% (pass &gt;=50%) | Guarded Recovery=56.7% (pass &lt;=95%, real L2/L3 discrimination) =&gt; CONTINUE</text>
+</svg>

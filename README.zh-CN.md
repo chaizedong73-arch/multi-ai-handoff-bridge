@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/badge/MCP-stdio-0ea5e9?style=flat-square" alt="MCP stdio" />
   <img src="https://img.shields.io/badge/LLM_%E8%B0%83%E7%94%A8-0_(%E5%85%A8%E6%9C%AC%E5%9C%B0)-10b981?style=flat-square" alt="零 LLM 调用" />
   <img src="https://img.shields.io/badge/%E5%B3%B0%E5%80%BC%E5%86%85%E5%AD%98-~0.5_GB-6366f1?style=flat-square" alt="峰值内存约 0.5 GB" />
-  <img src="https://img.shields.io/badge/%E6%B5%8B%E8%AF%95-46%2F46-10b981?style=flat-square" alt="46/46 测试通过" />
+  <img src="https://img.shields.io/badge/%E6%B5%8B%E8%AF%95-49%2F49-10b981?style=flat-square" alt="49/49 测试通过" />
 </p>
 
 > 把 A agent 干过的事，送到 B agent 手里——**跨产品、全本地、零额度、不上传任何数据**。
@@ -28,7 +28,11 @@
 
 已在真实本机语料上落地 **44 任务轨迹级评测集**（`eval/benchmark_v1.json`）与 **14 类失败分类学**（`eval/FAILURE_TAXONOMY.md`），零业务代码改动跑出首轮真实基线：
 
-- **单测与契约**：**46/46 全绿**（`test_v076.py` 19 + `test_security.py` 22 + `eval/test_eval_harness.py` 5）。
+- **单测与契约**：**49/49 全绿**（`test_v076.py` 19 + `test_security.py` 22 + `eval/test_eval_harness.py` 5 + `eval/test_spike_10x3.py` 3）。
+- **48h Spike（10 真实任务 × 3 类失败 = 30 确定性格，结论 `CONTINUE`）**：
+  - **Raw v0.7.6 → Guarded 多策略恢复**：恢复成功率 **`0.0%`（`0/30`，崩溃 17）→ `56.7%`（`17/30`，崩溃 0，安全 Fail-Closed 9）**；P95 延迟 **`73,170.4 ms → 6,947.9 ms`**（降低 **10.5×**，`concurrency=1`，30 格注入输入字符 `min=22 / P50=46.0 / P95=58,623.9 / max=74,200`）。
+  - **Kill Criteria**：双轮重跑确定性复现率 **`30/30`（100.0%）**；L1/L2/L3 阶梯区分度明显（`100% / 33.3% / 22.2%`），暴露 `F10_CITATION_UNGROUNDED`（L2 越界行号）、`F7_EMPTY_RETRIEVAL`（L2 尾部埋藏主题截断）与 `F4_CONTEXT_OVERFLOW`（L3 响应体膨胀超 8s SLA）。
+  - 完整 10×3 恢复表与一页失败分布图：**[docs/spike-10x3-report.md](docs/spike-10x3-report.md)** · **[docs/spike-10x3-distribution.svg](docs/spike-10x3-distribution.svg)**。
 - **任务成功率**：**77.3%（`34 / 44`）**（`handoff_brief` 14/14、`dispatch` 4/10、`git_grounding` 5/6、`guardrail` 4/7、`mcp_stdio` 7/7）；轨迹序列合规率 **100.0%（`44 / 44`）**。
 - **引用准确率（Live）**：**99.5%（`1,513 / 1,521`）**，逐条直读 58,559 行原始 `events.jsonl`、`git show` 与仓库维护日志核验（悬空 `8`、错配 `0`）。
 - **失败恢复率（Dispatch）**：**35.7%（`5 / 14`）**——21 个正向子任务中 14 个首轮质检失败并触发换策略重捞，第 2 轮仅恢复 5 个。

@@ -67,3 +67,14 @@ Qoder 账号 UID：⬜（按赛题要求只填提交表单，不写入仓库）
 - 正文标记：本条为 `DEVLOG.md` AGY 块 1 对，同步追加 `维护日志.md` 1 对。
 - 待办 / 风险：下一步进入 P2（同批任务跑单模型 / 小模型优先路由 / 缓存三条路径，输出 tokens-per-task vs 成功率散点，全数字附性能三元组）；未推送远端。
 <!--/@AGY-->
+
+<!--@AGY 2026-12-12T02:39-->
+## 48h Spike：10×3 确定性故障注入恢复矩阵与一页失败分布 〔AGY·12-12 02:39〕
+
+- 改了什么：新增 `eval/spike_10x3.py`、`eval/run_spike.ps1`、`eval/test_spike_10x3.py`（3/3 单测）及 `docs/spike-10x3-report.md`、`docs/spike-10x3-distribution.svg`；另归档 24 场景跨层故障注入脚手架 `eval/fault_injection.py` / `eval/fault_injection_mcp.mjs` / `eval/run_fault_injection.ps1`；同步更新 `PRODUCT.md` 与中英 `README`。
+- 为什么：按 48h Spike 计划在不扩业务功能前提下，验证 10 条真实任务 × 3 类失败（工具超时 / JSON 畸形 / 上下文溢出）的确定性复现率与非平凡区分度，决定继续/缩小/转向。
+- 依据：实跑 `eval/run_spike.ps1 -RunName spike-10x3-2026-12-12`（90 次真实执行：Raw 30 + Guarded Pass1 30 + Guarded Pass2 30，Ryzen 7 8745HS / 9.7GB RAM / concurrency=1 / 输入字符 min=22, P50=46.0, P95=58623.9, max=74200）：双轮确定性复现率 30/30（100.0%）；Raw 恢复率 0.0%（0/30，17 崩，P95=73,170.4ms）→ Guarded 恢复率 56.7%（17/30，0 崩，9 安全 Fail-Closed，P95=6,947.9ms）；按难度分层 L1=100%/L2=33.3%/L3=22.2%，暴露 5 类真实失败归因；结论 `CONTINUE`；全仓单测 49/49。
+- 影响面：纯评测脚本与报告文档，零 `backend/` 或 `mcp/` 生产代码修改。
+- 正文标记：本条为 `DEVLOG.md` AGY 块 1 对，同步追加 `维护日志.md` 1 对。
+- 待办 / 风险：Spike 通过（`CONTINUE`），下一步进入 P2（同批任务单模型/小模型优先路由/缓存三路径，输出 tokens-per-task vs 成功率散点）；暂仅本地 commit。
+<!--/@AGY-->

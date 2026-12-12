@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/badge/MCP-stdio-0ea5e9?style=flat-square" alt="MCP stdio" />
   <img src="https://img.shields.io/badge/LLM_Calls-0_(All--Local)-10b981?style=flat-square" alt="Zero LLM Calls" />
   <img src="https://img.shields.io/badge/Peak_RAM-~0.5_GB-6366f1?style=flat-square" alt="Peak RAM ~0.5 GB" />
-  <img src="https://img.shields.io/badge/Tests-46%2F46-10b981?style=flat-square" alt="46/46 tests passing" />
+  <img src="https://img.shields.io/badge/Tests-49%2F49-10b981?style=flat-square" alt="49/49 tests passing" />
 </p>
 
 > Hand off what **Agent A** just did to **Agent B** — **cross-product, all-local, zero API cost, zero data upload**.
@@ -30,7 +30,11 @@ If you switch between multiple local AI coding agents (Codex CLI, WorkBuddy, Dee
 
 Audited end-to-end on a real local corpus with a **44-task trajectory-level benchmark** (`eval/benchmark_v1.json`) and **14-class failure taxonomy** (`eval/FAILURE_TAXONOMY.md`), zero production-code edits:
 
-- **Unit & contract tests**: **46/46 passing** (`test_v076.py` 19 + `test_security.py` 22 + `eval/test_eval_harness.py` 5).
+- **Unit & contract tests**: **49/49 passing** (`test_v076.py` 19 + `test_security.py` 22 + `eval/test_eval_harness.py` 5 + `eval/test_spike_10x3.py` 3).
+- **48h Spike (10 real tasks × 3 fault classes = 30 deterministic cells, verdict `CONTINUE`)**:
+  - **Raw v0.7.6 → Guarded Multi-Strategy**: recovery rate **`0.0%` (`0/30`, 17 crashes) → `56.7%` (`17/30`, 0 crashes, 9 safe fail-closed)**; P95 latency **`73,170.4 ms → 6,947.9 ms`** (`-10.5×`, `concurrency=1`, input chars `min=22 / P50=46.0 / P95=58,623.9 / max=74,200`).
+  - **Kill criteria**: deterministic reproducibility **`30/30` (`100.0%`)** across 2 full runs; real L1/L2/L3 discrimination (`L1=100% / L2=33.3% / L3=22.2%`), surfacing `F10_CITATION_UNGROUNDED` (L2 schema drift), `F7_EMPTY_RETRIEVAL` (L2 tail-buried topic), and `F4_CONTEXT_OVERFLOW` (L3 latency SLA).
+  - Full 10×3 matrix & one-page failure distribution: **[docs/spike-10x3-report.md](docs/spike-10x3-report.md)** · **[docs/spike-10x3-distribution.svg](docs/spike-10x3-distribution.svg)**.
 - **Task success rate**: **77.3% (`34 / 44`)** across 5 families (`handoff_brief` 14/14, `dispatch` 4/10, `git_grounding` 5/6, `guardrail` 4/7, `mcp_stdio` 7/7); trajectory sequence compliance **100.0% (`44 / 44`)**.
 - **Live citation accuracy**: **99.5% (`1,513 / 1,521`)** verified directly against 58,559 raw `events.jsonl` lines, `git show`, and repo log files (`8` ungrounded, `0` content mismatches).
 - **Failure recovery rate (dispatch)**: **35.7% (`5 / 14`)** — 14/21 subtasks failed round-1 quality gates and triggered strategy-switch requery; 5 recovered on round 2.
