@@ -98,3 +98,19 @@ Qoder 账号 UID：⬜（按赛题要求只填提交表单，不写入仓库）
 - 正文标记：本条为 `DEVLOG.md` AGY 块 1 对，同步追加 `维护日志.md` 1 对；打标注标签 `v0.8.0-eval`。
 - 待办 / 风险：诚实保留的 4 项短板（在线越界行号校验、在线 token 引用错配校验、缺失 citation 强隔离、语料未覆盖复合词召回）可作为下一阶段迭代；暂仅本地 commit + tag，未 push。
 <!--/@AGY-->
+
+<!--@AGY 2026-12-12T04:18-->
+## v1.0 里程碑：干净环境从零复现验证 + career 82-JD 20 真实任务 Dogfood + README 复现指南 〔AGY·12-12 04:18〕
+
+- 改了什么：
+  1. 干净环境从零复现修复（commit `77e2046`）：修复 `mcp/handoff-bridge-mcp.mjs` 的 `winToWsl()` 支持 `\\wsl.localhost\<distro>\...` 与 `\\wsl$\<distro>\...` UNC 路径；`eval/reproduce.py` 新增前置依赖预检 `check_preflight_deps()` 与结束摘要（明确输出耗时、`embedding_mode` 与 `tokenizer_mode`）。
+  2. 真实负载 Dogfood：`eval/eval_career_dogfood.py`（只读接入 `career` 82 条真实 JD `batch-[1-6].json`，独立临时索引 246 ONNX 块，执行 20 真实任务 `C01–C20` × 4 路径 = 80 次调用）。
+  3. 交付报告与文档：新增 `docs/cleanroom-repro-v1.0.md`、`docs/career-dogfood-v1.0.md`，更新中英 `README`（补齐 `v1.0` 环境要求、一键复现命令、`hash`/`onnx` 双口径预期输出及 `career` 实测表）与 `PRODUCT.md`，并打标注标签 `v1.0`。
+- 为什么：验证外部协作者在空 `HOME` 干净环境下能否从零一键复现 `v0.8.0-eval` 并修复真实失败点；同时用 `career` 82 条真实 JD 流水线跑 20 个真实任务，取得可核验的真实负载 `tokens/task`、P95 与失败分类。
+- 依据（Ryzen 7 8745HS / 9.7 GB RAM / WSL2 / Python 3.14.4 / Node v24.15.0 / `concurrency=1`）：
+  - 干净环境从零复现（全新 `/tmp` 克隆 + 空 `HOME`，无 `~/multi-ai-data` 与 ONNX 模型）：`git clone` `1.0 s` + `bash eval/reproduce.sh --mode portable` **`22.4 s`**（总计 `23.4 s`），exit 0；**49/49** 单测全绿（含 3 项原生 WSL 超时单测）、54/54 公开块导入、三路径 `22/22` 省 Token `-42.7%`、Spike 确定性 `30/30 (100.0%)`。完整记录 `v0.8.0-eval` 暴露并修复/提示的 3 类干净环境失败点（UNC 路径映射、`hash`/`regex_fallback` 静默降级、缺依赖原始报错）。
+  - `career` 20 真实任务 Dogfood（82 条真实 JD → 246 ONNX 块，输入字符 `min=28 / P50=36.0 / P95=43.1 / max=45`）：`single_heavy` `20/20 (100.0%)` / `3,647` tok / P95 `104.5 ms` → `small_first_routing` `20/20` / `1,858` tok (`-49.0%`) / P95 `74.9 ms`（升档率 15%）→ `cached_routing` **`20/20 (100.0%)`** / **`1,855` tok (`-49.1%`)** / **P95 `47.5 ms`**（Live 引用 `100.0%`）；无升档对照 `small_only` **`19/20 (95.0%)`** 暴露 1 例真实 **`F7_EMPTY_RETRIEVAL`**（`C19` 联合核查 `J04+J60` 漏召 `J60`）。
+- 影响面：MCP 路径转换兼容性、便携复现脚本体验、只读 Dogfood 评测器与公开文档；`career` 仓保持零改动；全仓 49/49 单测零回归。
+- 正文标记：本条为 `DEVLOG.md` AGY 块 1 对，同步追加 `维护日志.md` 1 对；打标注标签 `v1.0`。
+- 待办 / 风险：当前仅本地 commit 与 `v1.0` tag（未 push）；后续可接入 `career` 6h 定时流水线累积多轮长周期日志及人工耗时对比。
+<!--/@AGY-->

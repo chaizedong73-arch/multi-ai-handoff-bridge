@@ -24,12 +24,12 @@
 
 ---
 
-## 可靠性与评测工程交付（`v0.8.0-eval`，2026-12-12）
+## 可靠性与评测工程交付（`v1.0`，2026-12-12）
 
-在真实本机语料（`3,963` 索引块、`58,559` 行原始 `events.jsonl`、真实 Git 仓库、真实 MCP stdio）上完成 **14 类故障注入恢复矩阵**、**三路径 `tokens-per-task vs 成功率` 散点** 与 **零私有数据一键复现**：
+在两套真实本机负载上完成端到端实测——(A) 跨 Agent 生产语料（`3,963` 索引块 / `58,559` 行原始 `events.jsonl` + 真实 Git + MCP stdio）与 (B) `career` 82 条实采 JD 流水线 Dogfood（`246` ONNX 索引块，严格只读）——并在**全空 `HOME` + 原生 WSL 干净克隆环境**中完成从零复现验证（**22.4 s**，exit 0）：
 
-- **单测与契约**：**49/49 全绿**（`test_v076.py` 19 + `test_security.py` 22 + `eval/test_eval_harness.py` 5 + `eval/test_spike_10x3.py` 3）。
-- **44 任务基准对照（Before `24392c6` → 加固后 `v0.8.0-eval`）**：
+- **单测与契约**：**49/49 全绿**（`test_v076.py` 19 + `test_security.py` 22 + `eval/test_eval_harness.py` 5 + `eval/test_spike_10x3.py` 3），已验证兼容 Windows 挂载盘与原生 WSL 干净克隆。
+- **44 任务基准对照（Before `24392c6` → 加固后 `v1.0`）**：
   - **任务成功率**：**`77.3%`（`34/44`）→ `95.5%`（`42/44`，`+18.2%`）**；轨迹序列合规率 **`100.0%`（`44/44`）**。
   - **引用准确率（Live）**：**`99.5%`（`1,513/1,521`）→ `100.0%`（`1,623/1,623`，0 悬空 / 0 错配）**。
   - **Dispatch 失败恢复率**：**`35.7%`（`5/14`）→ `71.4%`（`10/14`，2.0×）**。
@@ -38,47 +38,64 @@
   - **主动恢复率**：**`78.6%`（`33/42`）** · **安全受控率（恢复 + Fail-Closed）**：**`90.5%`（`38/42`）** · **未捕获崩溃**：**`0/42`（`0.0%`）** · **P50/P95**：`1,118.9 / 2,160.2 ms`。
   - **诚实保留 4 项真实短板**：`R30`（`F10` 越界整数行号）、`R31`（`F11` 伪造正文错配）、`R34`（`F12` 剥离半数出处字段）、`R39`（`F13` 语料未覆盖复合词）。
   - 完整表与一页失败分布图：**[docs/recovery-14class-v0.8.0.md](docs/recovery-14class-v0.8.0.md)** · **[docs/failure-distribution-v0.8.0.svg](docs/failure-distribution-v0.8.0.svg)**。
-- **三路径 `tokens-per-task vs 成功率` 散点（同批 30 次真实调用 × 4 路径 = 120 次，本机真实 `tokenizer.json` 计量）**：
-  - `single_heavy`（单重路径）：**`96.7%`（`29/30`）**，均值 **`10,862` tok/任务**，P50 `1,348.3 ms`
-  - `small_first_routing`（小模型优先路由）：**`96.7%`（`29/30`）**，均值 **`4,164` tok/任务（省 `61.7%`）**，P50 `110.7 ms`（**提速 12.2×**），升级率 `40%`
-  - `cached_routing`（路由 + 双层缓存）：**`96.7%`（`29/30`）**，均值 **`3,853` tok/任务（省 `64.5%`）**，P50 `59.8 ms`（**提速 22.5×**），Brief/Embed 缓存命中 `33% / 32%`
+- **三路径 `tokens-per-task vs 成功率` 散点（30 次真实交接调用 × 4 路径 = 120 次，本机真实 `tokenizer.json` 计量）**：
+  - `single_heavy`：**`96.7%`（`29/30`）**，均值 **`10,862` tok/任务**，P50 `1,348.3 ms`
+  - `small_first_routing`：**`96.7%`（`29/30`）**，均值 **`4,164` tok/任务（省 `61.7%`）**，P50 `110.7 ms`（**提速 12.2×**），升级率 `40%`
+  - `cached_routing`：**`96.7%`（`29/30`）**，均值 **`3,853` tok/任务（省 `64.5%`）**，P50 `59.8 ms`（**提速 22.5×**），Brief/Embed 缓存命中 `33% / 32%`
   - `small_only`（纯轻参照）：`70.0%`（`21/30`），`2,005` tok/任务（省 `81.5%`），P50 `66.0 ms`（9 次 `F7_EMPTY_RETRIEVAL` 失败）
   - 报告与散点图：**[docs/tokens-vs-success-v0.8.0.md](docs/tokens-vs-success-v0.8.0.md)** · **[docs/tokens-vs-success-scatter-v0.8.0.svg](docs/tokens-vs-success-scatter-v0.8.0.svg)**。
+- **真实负载 Dogfood — `career` 82 条 JD 流水线（20 个真实任务 × 4 路径 = 80 次执行，严格只读）**：
+  - `single_heavy`：**`100.0%`（`20/20`）**，均值 **`3,647` tok/任务**，P50/P95 **`68.0 / 104.5 ms`**，Live 引用 **`100.0%`**
+  - `small_first_routing`：**`100.0%`（`20/20`）**，均值 **`1,858` tok/任务（省 `49.0%`）**，P50/P95 **`20.2 / 74.9 ms`**，升级率 **`15%`**（`C17/C18/C19`）
+  - `cached_routing`：**`100.0%`（`20/20`）**，均值 **`1,855` tok/任务（省 `49.1%`）**，P50/P95 **`16.9 / 47.5 ms`**（P95 提速 **2.2×**）
+  - `small_only`（无升级参照）：`95.0%`（`19/20`），`1,462` tok/任务（省 `59.9%`），P50/P95 `14.9 / 19.1 ms`，暴露 **1 次真实 `F7_EMPTY_RETRIEVAL`**（`C19` 联合质检漏 `J60`，路由升级后恢复）
+  - 完整 Dogfood 报告：**[docs/career-dogfood-v1.0.md](docs/career-dogfood-v1.0.md)**。
 - **性能三元组（硬件 / 并发 / 输入长度分布）**：
   - **硬件**：`AMD Ryzen 7 8745HS`（12 逻辑核）、`9.7 GB RAM`、纯 CPU ONNX `light` 后端（`ORT 1.32.0`, `intra=1, inter=1`）、`WSL2 Linux 6.18.58.1`、`Python 3.14.4`、`Node v24.15.0`。
   - **并发**：`concurrency = 1`（顺序单 worker；冷/热启动分开统计）。
-  - **输入长度分布**：44 任务输入字符 `min=2 / P50=58.0 / P95=207.5 / max=44,801`；14 类注入字符 `min=14 / P50=40.0 / P95=43,897 / max=1,048,640`；三路径 30 次调用字符 `min=22 / P50=44.0 / P95=71.0 / max=78`；索引 `3,963` 块 / 原始事件 `58,559` 行。
+  - **输入长度分布**：44 任务字符 `min=2 / P50=58.0 / P95=207.5 / max=44,801`；14 类注入字符 `min=14 / P50=40.0 / P95=43,897 / max=1,048,640`；三路径 30 次调用字符 `min=22 / P50=44.0 / P95=71.0 / max=78`；`career` 20 任务字符 `min=28 / P50=36.0 / P95=43.1 / max=45`（`82` JD / `246` 块）。
 
-### 一键复现（命令 + 数据 + 预期输出）
+### 干净环境一键复现（环境 + 命令 + 数据 + 预期输出）
 
-无需私有数据、无需 API Key、无需 GPU——直接使用仓库自带公开夹具 **[eval/fixtures/portable_corpus/events.jsonl](eval/fixtures/portable_corpus/events.jsonl)**（40 条合成事件 + 14 会话）与本仓 Git 历史即可端到端复现：
+**环境要求**：Linux / WSL2，`Python >= 3.10`、`Node >= 18`（MCP 单测）、`git`，执行 `pip install -r requirements.txt`（零 GPU、零 API Key、零私有数据）。  
+**公开数据**：仓库内置 **[eval/fixtures/portable_corpus/events.jsonl](eval/fixtures/portable_corpus/events.jsonl)**（40 条合成事件 + 14 会话 = 54 块）及本仓 Git 历史。  
+**干净环境审计**：**[docs/cleanroom-repro-v1.0.md](docs/cleanroom-repro-v1.0.md)**（全新 `/tmp` 克隆 + 空 `HOME` 实测 **22.4 s**、exit 0；记录并修复了 `v0.8.0-eval` 在干净环境暴露的 3 类真实失败点）。
 
 ```bash
-# Linux / WSL（便携模式，零私有数据）
-bash eval/reproduce.sh --mode portable
+# 1) 克隆并安装 Python 依赖（若已有环境可跳过）
+git clone --branch v1.0 https://github.com/chaizedong73-arch/multi-ai-handoff-bridge.git
+cd multi-ai-handoff-bridge
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
-# Windows PowerShell（自动调用 WSL）
+# 2) 一键便携复现（Linux / WSL，零私有数据）
+HB_VENV_PY="$PWD/.venv/bin/python" bash eval/reproduce.sh --mode portable
+
+# Windows PowerShell 封装入口（自动调用 WSL）
 powershell -NoProfile -ExecutionPolicy Bypass -File eval/reproduce.ps1 -Mode portable
 
-# 本机真实语料模式（若已建 ~/multi-ai-data 索引）
+# 可选：本机真实语料模式 / career 82-JD 真实负载模式
 bash eval/reproduce.sh --mode local
+python eval/eval_career_dogfood.py --jd-dir /path/to/career/jobs/jd-analysis --run-dir eval/runs/career-repro
 ```
 
-**预期输出（`--mode portable`，已在 `v0.8.0-eval` 实跑验证）**：
+**预期输出（`--mode portable`，空 `HOME` 纯 `hash` 兜底，约 22 s）**：
 ```text
 Ran 41 tests ... OK
 Ran 8 tests ... OK
 [import] {"written": 54, "skipped": 0, "byKind": {"message": 40, "change": 0, "session": 14}, "collectionCount": 54}
 ================ PORTABLE REPRO SUMMARY ================
+Elapsed: ~22s | Embedding: hash | Tokenizer: regex_fallback
 Spike Determinism : 30/30 (100.0%)
-3-Path single_heavy        : success=22/22 (100.0%), mean_tokens=1724 (+0.0% vs heavy)
-3-Path small_first_routing : success=22/22 (100.0%), mean_tokens=1172 (+32.1% vs heavy)
-3-Path cached_routing      : success=22/22 (100.0%), mean_tokens=1052 (+39.0% vs heavy)
-3-Path small_only          : success=14/22 (63.6%),  mean_tokens=712  (+58.7% vs heavy)
+Spike Raw->Guarded: 90.0% (0 crashes) -> 80.0% (0 crashes)
+3-Path single_heavy        : success=22/22 (100.0%), mean_tokens=1031 (+0.0% vs heavy)
+3-Path small_first_routing : success=22/22 (100.0%), mean_tokens=671 (+35.0% vs heavy)
+3-Path cached_routing      : success=22/22 (100.0%), mean_tokens=591 (+42.7% vs heavy)
+3-Path small_only          : success=14/22 (63.6%),  mean_tokens=374 (+63.7% vs heavy)
 ========================================================
 ```
+*（若已通过 `bash download-model.sh` 下载本地 ONNX 模型与 `tokenizer.json`，脚本自动切为 `Embedding: onnx | Tokenizer: tokenizer.json`，输出 `1724 / 1172 (-32.1%) / 1052 (-39.0%) / 712` tokens，成功率同为 `22/22` 与 `14/22`。）*
 
-完整文档：**[PRODUCT.md](PRODUCT.md)** · **[eval/FAILURE_TAXONOMY.md](eval/FAILURE_TAXONOMY.md)** · **[docs/eval-baseline-2026-12-11.md](docs/eval-baseline-2026-12-11.md)** · **[docs/eval-v0.8.0-after.md](docs/eval-v0.8.0-after.md)** · **[docs/spike-10x3-report.md](docs/spike-10x3-report.md)**。
+完整文档：**[PRODUCT.md](PRODUCT.md)** · **[eval/FAILURE_TAXONOMY.md](eval/FAILURE_TAXONOMY.md)** · **[docs/cleanroom-repro-v1.0.md](docs/cleanroom-repro-v1.0.md)** · **[docs/career-dogfood-v1.0.md](docs/career-dogfood-v1.0.md)** · **[docs/eval-v0.8.0-after.md](docs/eval-v0.8.0-after.md)**。
 
 > **基准说明**：下方 `95.9/100` 是 2026-12-04 的**历史合成样例**结果，不作为当前可靠性指标。
 

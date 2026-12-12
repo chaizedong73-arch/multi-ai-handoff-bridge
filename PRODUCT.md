@@ -13,8 +13,8 @@
 | **P1（第一优先）** | **评测集（44 任务）+ 失败分类学 + 恢复成功率基线** | `eval/benchmark_v1.json`、`eval/FAILURE_TAXONOMY.md`、`eval/run_benchmark.py`、`docs/eval-baseline-2026-12-11.md`；覆盖工具调用错/JSON 畸形/上下文溢出/超时/检索空/注入/引用/恢复 | **已完成**（`34/44 = 77.3%`，引用 `1513/1521 = 99.5%`，恢复率 `5/14 = 35.7%`） |
 | **48h Spike（已完成）** | **10 真实任务 × 3 类失败（超时/JSON 畸形/上下文溢出）确定性恢复评估** | `eval/spike_10x3.py`、`eval/run_spike.ps1`、`docs/spike-10x3-report.md`、`docs/spike-10x3-distribution.svg`；双轮复现率 `30/30 (100%)`，Raw `0% (17 崩)` → Guarded `56.7% (0 崩 / 9 安全降级)`，P95 `73.2s → 6.9s` | **已完成 · 结论 `CONTINUE`**（满足 Kill Criteria） |
 | **P2（已完成 · v0.8.0-eval）** | **生产可靠性加固 + 14 类恢复率表 + 三路径 `tokens-per-task vs 成功率` 散点** | `eval/eval_14class_recovery.py`、`eval/eval_three_paths.py`、`docs/recovery-14class-v0.8.0.md`、`docs/failure-distribution-v0.8.0.svg`、`docs/tokens-vs-success-v0.8.0.md`、`docs/tokens-vs-success-scatter-v0.8.0.svg`；44 任务 `77.3%→95.5%`，14 类主动恢复 `78.6%` / 受控 `90.5%` / 0 崩，三路径省 Token `-64.5%`、P50 提速 `22.5×` | **已完成并打标签 `v0.8.0-eval`** |
-| **P3（已完成 · v0.8.0-eval）** | **README 一键复现（命令 + 公开数据 + 预期输出）** | `eval/reproduce.py`、`eval/reproduce.sh`、`eval/reproduce.ps1`、`eval/fixtures/portable_corpus/events.jsonl`；零私有数据端到端复现通过 | **已完成并验证 exit 0** |
-| **P4（真实负载）** | **Dogfood：接入 `career` 岗位流水线（82 条 JD，每 6h 一轮）** | 统计真实多轮任务成功率、失败分布、tokens/轮与人工耗时对比 | 待开始 |
+| **P3（已完成 · v1.0）** | **干净环境从零一键复现 + README 复现指南（命令 + 环境 + 数据 + 预期输出）** | `eval/reproduce.py`、`eval/reproduce.sh`、`eval/reproduce.ps1`、`docs/cleanroom-repro-v1.0.md`；空 `HOME` + 原生 WSL 全新克隆实跑 **22.4 s**（含 clone **23.4 s**），**49/49** 单测全绿，修复 3 类干净环境复现阻断 | **已完成 · `v1.0`** |
+| **P4（已完成 · v1.0）** | **真实负载 Dogfood：接入 `career` 82-JD 岗位流水线（20 真实任务）** | `eval/eval_career_dogfood.py`、`docs/career-dogfood-v1.0.md`；只读索引 82 条真实 JD（246 ONNX 块），`cached_routing` **20/20 (100.0%)**、**1,855 tok/任务 (-49.1%)**、**P95 47.5 ms**；`small_only` `19/20` 暴露 1 例真实 `F7_EMPTY_RETRIEVAL`（`C19`） | **已完成 · `v1.0`** |
 | **加分项** | 公开评测报告或 1 个 merged PR | 可复现公开技术报告（所有指标回溯到提交号与轨迹日志） | 可选 |
 
 ---

@@ -26,61 +26,78 @@ If you switch between multiple local AI coding agents (Codex CLI, WorkBuddy, Dee
 
 ---
 
-## Reliability & Evaluation Engineering (`v0.8.0-eval`, 2026-12-12)
+## Reliability & Evaluation Engineering (`v1.0`, 2026-12-12)
 
-Evaluated end-to-end on a real local corpus (`3,963` blocks, `58,559` raw `events.jsonl` lines, real Git repos, real MCP stdio) with **14-class fault injection**, **3-path cost/reliability scatter**, and **one-command portable reproduction**:
+Evaluated end-to-end on TWO real local workloads — (A) personal multi-agent corpus (`3,963` blocks / `58,559` raw `events.jsonl` lines + real Git + MCP stdio) and (B) real `career` job-pipeline dogfood (`82` analyzed JDs / `246` ONNX-indexed blocks, strictly read-only) — plus **clean-room zero-to-one reproduction** verified in an empty `HOME` native WSL clone (**22.4 s**, exit 0):
 
-- **Unit & contract tests**: **49/49 passing** (`test_v076.py` 19 + `test_security.py` 22 + `eval/test_eval_harness.py` 5 + `eval/test_spike_10x3.py` 3).
-- **44-Task Benchmark (Before `24392c6` → Hardened `v0.8.0-eval`)**:
+- **Unit & contract tests**: **49/49 passing** (`test_v076.py` 19 + `test_security.py` 22 + `eval/test_eval_harness.py` 5 + `eval/test_spike_10x3.py` 3), verified in both Windows-mounted and clean native WSL clones.
+- **44-Task Benchmark (Before `24392c6` → Hardened `v1.0`)**:
   - **Task success rate**: **`77.3%` (`34/44`) → `95.5%` (`42/44`, `+18.2%`)**; trajectory sequence compliance **`100.0%` (`44/44`)**.
   - **Live citation accuracy**: **`99.5%` (`1,513/1,521`) → `100.0%` (`1,623/1,623`, 0 ungrounded, 0 mismatch)**.
   - **Dispatch failure recovery rate**: **`35.7%` (`5/14`) → `71.4%` (`10/14`, 2.0×)**.
   - **Warm latency (`concurrency=1`, `N=36`)**: P50 **`2,288.2 → 1,032.5 ms`**, P95 **`3,430.9 → 1,744.7 ms`**, max **`21,110.1 → 1,913.0 ms`** (`-11.0×`).
 - **14-Class Fault Recovery Matrix (`F1`–`F14`, denominator = `42` injected failures)**:
   - **Active recovery rate**: **`78.6%` (`33/42`)** · **Safe containment (`recovered + fail-closed`)**: **`90.5%` (`38/42`)** · **Unhandled crashes**: **`0/42` (`0.0%`)** · **P50/P95**: `1,118.9 / 2,160.2 ms`.
-  - **4 honest remaining gaps reported**: `R30` (`F10` out-of-bounds int line), `R31` (`F11` fabricated text mismatch), `R34` (`F12` 50% citation-stripped rows), `R39` (`F13` unseen compound query).
-  - Table & One-Page Failure Distribution SVG: **[docs/recovery-14class-v0.8.0.md](docs/recovery-14class-v0.8.0.md)** · **[docs/failure-distribution-v0.8.0.svg](docs/failure-distribution-v0.8.0.svg)**.
-- **3-Path `tokens-per-task vs success_rate` Scatter (same 30 real calls × 4 paths = 120 runs, exact local `tokenizer.json`)**:
+  - **4 honest remaining gaps**: `R30` (`F10` out-of-bounds int line), `R31` (`F11` fabricated text mismatch), `R34` (`F12` 50% citation-stripped rows), `R39` (`F13` unseen compound query).
+  - Report & One-Page SVG: **[docs/recovery-14class-v0.8.0.md](docs/recovery-14class-v0.8.0.md)** · **[docs/failure-distribution-v0.8.0.svg](docs/failure-distribution-v0.8.0.svg)**.
+- **3-Path `tokens-per-task vs success_rate` Scatter (30 real handoff calls × 4 paths = 120 runs, exact local `tokenizer.json`)**:
   - `single_heavy`: **`96.7%` (`29/30`)**, **`10,862` tok/task**, P50 `1,348.3 ms`
   - `small_first_routing`: **`96.7%` (`29/30`)**, **`4,164` tok/task (`-61.7%`)**, P50 `110.7 ms` (**12.2× faster**), escalation `40%`
   - `cached_routing`: **`96.7%` (`29/30`)**, **`3,853` tok/task (`-64.5%`)**, P50 `59.8 ms` (**22.5× faster**), Brief/Embed cache hit `33% / 32%`
   - `small_only` (ref): `70.0%` (`21/30`), `2,005` tok/task (`-81.5%`), P50 `66.0 ms` (9 `F7_EMPTY_RETRIEVAL` failures)
   - Report & Scatter SVG: **[docs/tokens-vs-success-v0.8.0.md](docs/tokens-vs-success-v0.8.0.md)** · **[docs/tokens-vs-success-scatter-v0.8.0.svg](docs/tokens-vs-success-scatter-v0.8.0.svg)**.
+- **Real Workload Dogfood — `career` 82-JD Pipeline (20 real tasks × 4 paths = 80 runs, strictly read-only)**:
+  - `single_heavy`: **`100.0%` (`20/20`)**, **`3,647` tok/task**, P50/P95 **`68.0 / 104.5 ms`**, live citations **`100.0%`**
+  - `small_first_routing`: **`100.0%` (`20/20`)**, **`1,858` tok/task (`-49.0%`)**, P50/P95 **`20.2 / 74.9 ms`**, escalation **`15%`** (`C17/C18/C19`)
+  - `cached_routing`: **`100.0%` (`20/20`)**, **`1,855` tok/task (`-49.1%`)**, P50/P95 **`16.9 / 47.5 ms`** (P95 **2.2× faster**)
+  - `small_only` (no escalation): `95.0%` (`19/20`), `1,462` tok/task (`-59.9%`), P50/P95 `14.9 / 19.1 ms`, **1 real failure** (`C19` `F7_EMPTY_RETRIEVAL` missing `J60` in joint `J04+J60` data-quality check)
+  - Full Dogfood Report: **[docs/career-dogfood-v1.0.md](docs/career-dogfood-v1.0.md)**.
 - **Measurement Triplet (Hardware / Concurrency / Input distribution)**:
   - **Hardware**: `AMD Ryzen 7 8745HS` (12 logical cores), `9.7 GB RAM`, CPU-only ONNX `light` backend (`ORT 1.32.0`, `intra=1, inter=1`), `WSL2 Linux 6.18.58.1`, `Python 3.14.4`, `Node v24.15.0`.
   - **Concurrency**: `concurrency = 1` (sequential single-worker; cold vs warm separated).
-  - **Input length**: 44-task chars `min=2 / P50=58.0 / P95=207.5 / max=44,801`; 14-class chars `min=14 / P50=40.0 / P95=43,897 / max=1,048,640`; 3-path 30-call chars `min=22 / P50=44.0 / P95=71.0 / max=78`; corpus `3,963` blocks / `58,559` raw event lines.
+  - **Input length**: 44-task chars `min=2 / P50=58.0 / P95=207.5 / max=44,801`; 14-class chars `min=14 / P50=40.0 / P95=43,897 / max=1,048,640`; 3-path 30-call chars `min=22 / P50=44.0 / P95=71.0 / max=78`; `career` 20-task chars `min=28 / P50=36.0 / P95=43.1 / max=45` (`82` JDs / `246` blocks).
 
-### One-Command Reproduction (Command + Data + Expected Output)
+### One-Command Clean-Room Reproduction (Environment + Command + Data + Expected Output)
 
-No private data, API keys, or GPU required — runs on the committed synthetic corpus **[eval/fixtures/portable_corpus/events.jsonl](eval/fixtures/portable_corpus/events.jsonl)** (40 events + 14 sessions) and this repository's own Git history:
+**Environment**: Linux / WSL2 with `Python >= 3.10`, `Node >= 18` (for MCP stdio tests), `git`, and `pip install -r requirements.txt` (zero GPU, zero API keys, zero private data required).  
+**Committed Data**: **[eval/fixtures/portable_corpus/events.jsonl](eval/fixtures/portable_corpus/events.jsonl)** (40 synthetic events + 14 sessions = 54 blocks) + this repo's Git history.  
+**Clean-Room Audit**: **[docs/cleanroom-repro-v1.0.md](docs/cleanroom-repro-v1.0.md)** (verified in fresh `/tmp` clone + empty `HOME`: **22.4 s**, exit 0; documents 3 real clean-room failure points caught in `v0.8.0-eval` and fixed in `v1.0`).
 
 ```bash
-# Linux / WSL (portable mode, zero private data)
-bash eval/reproduce.sh --mode portable
+# 1) Clone and install Python dependencies (skip if already installed)
+git clone --branch v1.0 https://github.com/chaizedong73-arch/multi-ai-handoff-bridge.git
+cd multi-ai-handoff-bridge
+python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
-# Windows PowerShell (calls WSL)
+# 2) One-command portable reproduction (Linux / WSL, zero private data)
+HB_VENV_PY="$PWD/.venv/bin/python" bash eval/reproduce.sh --mode portable
+
+# Windows PowerShell wrapper (calls WSL)
 powershell -NoProfile -ExecutionPolicy Bypass -File eval/reproduce.ps1 -Mode portable
 
-# Real local corpus mode (if ~/multi-ai-data is populated)
+# Optional: Real local corpus mode / career 82-JD dogfood mode
 bash eval/reproduce.sh --mode local
+python eval/eval_career_dogfood.py --jd-dir /path/to/career/jobs/jd-analysis --run-dir eval/runs/career-repro
 ```
 
-**Expected output (`--mode portable`, verified on `v0.8.0-eval`)**:
+**Expected Output (`--mode portable`, clean empty `HOME`, `hash` fallback, ~22 s)**:
 ```text
 Ran 41 tests ... OK
 Ran 8 tests ... OK
 [import] {"written": 54, "skipped": 0, "byKind": {"message": 40, "change": 0, "session": 14}, "collectionCount": 54}
 ================ PORTABLE REPRO SUMMARY ================
+Elapsed: ~22s | Embedding: hash | Tokenizer: regex_fallback
 Spike Determinism : 30/30 (100.0%)
-3-Path single_heavy        : success=22/22 (100.0%), mean_tokens=1724 (+0.0% vs heavy)
-3-Path small_first_routing : success=22/22 (100.0%), mean_tokens=1172 (+32.1% vs heavy)
-3-Path cached_routing      : success=22/22 (100.0%), mean_tokens=1052 (+39.0% vs heavy)
-3-Path small_only          : success=14/22 (63.6%),  mean_tokens=712  (+58.7% vs heavy)
+Spike Raw->Guarded: 90.0% (0 crashes) -> 80.0% (0 crashes)
+3-Path single_heavy        : success=22/22 (100.0%), mean_tokens=1031 (+0.0% vs heavy)
+3-Path small_first_routing : success=22/22 (100.0%), mean_tokens=671 (+35.0% vs heavy)
+3-Path cached_routing      : success=22/22 (100.0%), mean_tokens=591 (+42.7% vs heavy)
+3-Path small_only          : success=14/22 (63.6%),  mean_tokens=374 (+63.7% vs heavy)
 ========================================================
 ```
+*(If `~/multi-ai-data/onnx/model.int8.onnx` & `tokenizer.json` are installed via `bash download-model.sh`, `--mode portable` automatically uses `Embedding: onnx | Tokenizer: tokenizer.json`, outputting `1724 / 1172 (-32.1%) / 1052 (-39.0%) / 712` tokens with identical `22/22` and `14/22` success rates.)*
 
-Full docs: **[PRODUCT.md](PRODUCT.md)** · **[eval/FAILURE_TAXONOMY.md](eval/FAILURE_TAXONOMY.md)** · **[docs/eval-baseline-2026-12-11.md](docs/eval-baseline-2026-12-11.md)** · **[docs/eval-v0.8.0-after.md](docs/eval-v0.8.0-after.md)** · **[docs/spike-10x3-report.md](docs/spike-10x3-report.md)**.
+Full docs: **[PRODUCT.md](PRODUCT.md)** · **[eval/FAILURE_TAXONOMY.md](eval/FAILURE_TAXONOMY.md)** · **[docs/cleanroom-repro-v1.0.md](docs/cleanroom-repro-v1.0.md)** · **[docs/career-dogfood-v1.0.md](docs/career-dogfood-v1.0.md)** · **[docs/eval-v0.8.0-after.md](docs/eval-v0.8.0-after.md)**.
 
 > **Benchmark note**: the `95.9/100` figure below is a **historical synthetic-fixture** result (2026-12-04) and is **not** used as a current reliability metric.
 
