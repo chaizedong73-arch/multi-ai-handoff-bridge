@@ -1,4 +1,4 @@
-# 项目 C（v1.0）· `career` 岗位流水线真实负载 Dogfood 报告（2026-12-12 04:14:45）
+# Multi-AI Handoff Bridge（v1.0）· 真实多任务流水线负载 Dogfood 报告（2026-12-12 04:14:45）
 
 - **提交版本**：`ae61b44`
 - **真实数据源**：`career/jobs/jd-analysis/batch-[1-6].json`（**82 条真实实采 JD → 246 个可检索块**，严格只读，零写入 `career`）
