@@ -36,9 +36,12 @@ const log = (...a) => process.stderr.write('[handoff-bridge] ' + a.join(' ') + '
 // bash 单引号安全转义（用户数据一律走这个，杜绝注入）
 const q = (s) => "'" + String(s).replace(/'/g, "'\\''") + "'";
 
-// Windows 路径 -> WSL /mnt/c 路径
+// Windows 路径 -> WSL /mnt/c 或原生 WSL 路径（兼容 \\wsl.localhost\<distro>\... 与 \\wsl$\<distro>\...）
 function winToWsl(p) {
-  return String(p).replace(/\\/g, '/').replace(/^([A-Za-z]):/, (_, d) => `/mnt/${d.toLowerCase()}`);
+  const s = String(p).replace(/\\/g, '/');
+  const unc = s.match(/^\/\/(?:wsl\.localhost|wsl\$)\/[^/]+(\/.*)$/i);
+  if (unc) return unc[1];
+  return s.replace(/^([A-Za-z]):/, (_, d) => `/mnt/${d.toLowerCase()}`);
 }
 
 const TOOL = {

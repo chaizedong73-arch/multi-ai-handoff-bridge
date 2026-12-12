@@ -75,13 +75,30 @@ def build_portable_benchmark(tmp_dir: Path) -> Path:
     return out
 
 
+def check_preflight_deps() -> None:
+    """Verify required Python packages early with an actionable install message."""
+    missing = []
+    for mod in ("numpy", "fastapi", "httpx", "pydantic"):
+        try:
+            __import__(mod)
+        except ImportError:
+            missing.append(mod)
+    if missing:
+        raise SystemExit(
+            f"[reproduce] Missing required Python packages: {', '.join(missing)}\n"
+            f"Install with: {sys.executable} -m pip install -r {REPO_ROOT / 'requirements.txt'}"
+        )
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--mode", choices=["portable", "local"], default="portable")
     ap.add_argument("--out-dir", default=None)
     args = ap.parse_args()
 
-    ts = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
+    check_preflight_deps()
+    t_start = dt.datetime.now()
+    ts = t_start.strftime("%Y%m%d-%H%M%S")
     out_dir = (Path(args.out_dir) if args.out_dir else (EVAL_DIR / "runs" / f"repro-{args.mode}-{ts}")).resolve()
     out_dir.mkdir(parents=True, exist_ok=True)
     env = dict(os.environ)
@@ -121,8 +138,10 @@ def main() -> int:
 
         tp_sum = json.loads((out_dir / "three_paths" / "three_paths_summary.json").read_text(encoding="utf-8"))
         sp_sum = json.loads((out_dir / "spike_10x3" / "spike_summary.json").read_text(encoding="utf-8"))
+        elapsed_s = (dt.datetime.now() - t_start).total_seconds()
         print("\n================ PORTABLE REPRO SUMMARY ================")
         print(f"OutDir: {out_dir}")
+        print(f"Elapsed: {elapsed_s:.1f}s | Embedding: {p_env['EMBEDDING_PROVIDER']} | Tokenizer: {tp_sum['meta']['tokenizer']}")
         print(f"Spike Determinism : {sp_sum['determinism']['matched_cells']}/{sp_sum['determinism']['total_cells']} ({sp_sum['determinism']['reproducibility_rate']*100:.1f}%)")
         print(f"Spike Raw->Guarded: {sp_sum['raw_v076']['recovery_rate']*100:.1f}% ({sp_sum['raw_v076']['crashed']} crashes) -> {sp_sum['guarded_policy']['recovery_rate']*100:.1f}% ({sp_sum['guarded_policy']['crashed']} crashes)")
         for pn in ("single_heavy", "small_first_routing", "cached_routing", "small_only"):
