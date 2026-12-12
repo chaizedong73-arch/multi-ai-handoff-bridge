@@ -26,28 +26,63 @@ If you switch between multiple local AI coding agents (Codex CLI, WorkBuddy, Dee
 
 ---
 
-## Reliability & Evaluation Baseline (Project C, 2026-12-11)
+## Reliability & Evaluation Engineering (`v0.8.0-eval`, 2026-12-12)
 
-Audited end-to-end on a real local corpus with a **44-task trajectory-level benchmark** (`eval/benchmark_v1.json`) and **14-class failure taxonomy** (`eval/FAILURE_TAXONOMY.md`), zero production-code edits:
+Evaluated end-to-end on a real local corpus (`3,963` blocks, `58,559` raw `events.jsonl` lines, real Git repos, real MCP stdio) with **14-class fault injection**, **3-path cost/reliability scatter**, and **one-command portable reproduction**:
 
 - **Unit & contract tests**: **49/49 passing** (`test_v076.py` 19 + `test_security.py` 22 + `eval/test_eval_harness.py` 5 + `eval/test_spike_10x3.py` 3).
-- **48h Spike (10 real tasks × 3 fault classes = 30 deterministic cells, verdict `CONTINUE`)**:
-  - **Raw v0.7.6 → Guarded Multi-Strategy**: recovery rate **`0.0%` (`0/30`, 17 crashes) → `56.7%` (`17/30`, 0 crashes, 9 safe fail-closed)**; P95 latency **`73,170.4 ms → 6,947.9 ms`** (`-10.5×`, `concurrency=1`, input chars `min=22 / P50=46.0 / P95=58,623.9 / max=74,200`).
-  - **Kill criteria**: deterministic reproducibility **`30/30` (`100.0%`)** across 2 full runs; real L1/L2/L3 discrimination (`L1=100% / L2=33.3% / L3=22.2%`), surfacing `F10_CITATION_UNGROUNDED` (L2 schema drift), `F7_EMPTY_RETRIEVAL` (L2 tail-buried topic), and `F4_CONTEXT_OVERFLOW` (L3 latency SLA).
-  - Full 10×3 matrix & one-page failure distribution: **[docs/spike-10x3-report.md](docs/spike-10x3-report.md)** · **[docs/spike-10x3-distribution.svg](docs/spike-10x3-distribution.svg)**.
-- **Task success rate**: **77.3% (`34 / 44`)** across 5 families (`handoff_brief` 14/14, `dispatch` 4/10, `git_grounding` 5/6, `guardrail` 4/7, `mcp_stdio` 7/7); trajectory sequence compliance **100.0% (`44 / 44`)**.
-- **Live citation accuracy**: **99.5% (`1,513 / 1,521`)** verified directly against 58,559 raw `events.jsonl` lines, `git show`, and repo log files (`8` ungrounded, `0` content mismatches).
-- **Failure recovery rate (dispatch)**: **35.7% (`5 / 14`)** — 14/21 subtasks failed round-1 quality gates and triggered strategy-switch requery; 5 recovered on round 2.
-- **Latency (`concurrency=1`)**: warm Python **P50 = 2,288.2 ms / P95 = 3,430.9 ms** (`N=36`); cold start samples `8,020.7 ms` (Python), `13,769.0 ms` (MCP), `31,769.0 ms` (MCP 32 KiB overflow).
-- **Measurement triplet (Hardware / Concurrency / Input distribution)**:
+- **44-Task Benchmark (Before `24392c6` → Hardened `v0.8.0-eval`)**:
+  - **Task success rate**: **`77.3%` (`34/44`) → `95.5%` (`42/44`, `+18.2%`)**; trajectory sequence compliance **`100.0%` (`44/44`)**.
+  - **Live citation accuracy**: **`99.5%` (`1,513/1,521`) → `100.0%` (`1,623/1,623`, 0 ungrounded, 0 mismatch)**.
+  - **Dispatch failure recovery rate**: **`35.7%` (`5/14`) → `71.4%` (`10/14`, 2.0×)**.
+  - **Warm latency (`concurrency=1`, `N=36`)**: P50 **`2,288.2 → 1,032.5 ms`**, P95 **`3,430.9 → 1,744.7 ms`**, max **`21,110.1 → 1,913.0 ms`** (`-11.0×`).
+- **14-Class Fault Recovery Matrix (`F1`–`F14`, denominator = `42` injected failures)**:
+  - **Active recovery rate**: **`78.6%` (`33/42`)** · **Safe containment (`recovered + fail-closed`)**: **`90.5%` (`38/42`)** · **Unhandled crashes**: **`0/42` (`0.0%`)** · **P50/P95**: `1,118.9 / 2,160.2 ms`.
+  - **4 honest remaining gaps reported**: `R30` (`F10` out-of-bounds int line), `R31` (`F11` fabricated text mismatch), `R34` (`F12` 50% citation-stripped rows), `R39` (`F13` unseen compound query).
+  - Table & One-Page Failure Distribution SVG: **[docs/recovery-14class-v0.8.0.md](docs/recovery-14class-v0.8.0.md)** · **[docs/failure-distribution-v0.8.0.svg](docs/failure-distribution-v0.8.0.svg)**.
+- **3-Path `tokens-per-task vs success_rate` Scatter (same 30 real calls × 4 paths = 120 runs, exact local `tokenizer.json`)**:
+  - `single_heavy`: **`96.7%` (`29/30`)**, **`10,862` tok/task**, P50 `1,348.3 ms`
+  - `small_first_routing`: **`96.7%` (`29/30`)**, **`4,164` tok/task (`-61.7%`)**, P50 `110.7 ms` (**12.2× faster**), escalation `40%`
+  - `cached_routing`: **`96.7%` (`29/30`)**, **`3,853` tok/task (`-64.5%`)**, P50 `59.8 ms` (**22.5× faster**), Brief/Embed cache hit `33% / 32%`
+  - `small_only` (ref): `70.0%` (`21/30`), `2,005` tok/task (`-81.5%`), P50 `66.0 ms` (9 `F7_EMPTY_RETRIEVAL` failures)
+  - Report & Scatter SVG: **[docs/tokens-vs-success-v0.8.0.md](docs/tokens-vs-success-v0.8.0.md)** · **[docs/tokens-vs-success-scatter-v0.8.0.svg](docs/tokens-vs-success-scatter-v0.8.0.svg)**.
+- **Measurement Triplet (Hardware / Concurrency / Input distribution)**:
   - **Hardware**: `AMD Ryzen 7 8745HS` (12 logical cores), `9.7 GB RAM`, CPU-only ONNX `light` backend (`ORT 1.32.0`, `intra=1, inter=1`), `WSL2 Linux 6.18.58.1`, `Python 3.14.4`, `Node v24.15.0`.
-  - **Concurrency**: `concurrency = 1` (sequential single-worker; cold vs warm reported separately).
-  - **Input length**: 44 task inputs `min=2 / P50=58.0 / P95=207.5 / max=44,801 chars` (`est. tokens min=1 / P50=20.0 / P95=27.7 / max=14,000`); `3,963` indexed blocks / `58,559` raw event lines.
-- **4 real baseline failure classes surfaced (`10 / 44` tasks)**: `F13_RECOVERY_FAILED` (6), `F14_GUARDRAIL_BREACH` prompt-injection heading escape (2), `F10_CITATION_UNGROUNDED` unnamed multi-repo log lines (1), `F4_CONTEXT_OVERFLOW` unbounded 82.5 KiB brief on 44.8 KiB input (1).
+  - **Concurrency**: `concurrency = 1` (sequential single-worker; cold vs warm separated).
+  - **Input length**: 44-task chars `min=2 / P50=58.0 / P95=207.5 / max=44,801`; 14-class chars `min=14 / P50=40.0 / P95=43,897 / max=1,048,640`; 3-path 30-call chars `min=22 / P50=44.0 / P95=71.0 / max=78`; corpus `3,963` blocks / `58,559` raw event lines.
 
-Roadmap: **[PRODUCT.md](PRODUCT.md)** · Failure Taxonomy: **[eval/FAILURE_TAXONOMY.md](eval/FAILURE_TAXONOMY.md)** · Baseline Report: **[docs/eval-baseline-2026-12-11.md](docs/eval-baseline-2026-12-11.md)** · M1 Audit: **[docs/audit-2026-12-11.md](docs/audit-2026-12-11.md)**.
+### One-Command Reproduction (Command + Data + Expected Output)
 
-> **Benchmark note**: the `95.9/100` figure below is a **historical synthetic-fixture** result (2026-12-04). `eval_brief.py` needs matching synthetic events that are not in this repo, so it is **not** used as a current reliability metric.
+No private data, API keys, or GPU required — runs on the committed synthetic corpus **[eval/fixtures/portable_corpus/events.jsonl](eval/fixtures/portable_corpus/events.jsonl)** (40 events + 14 sessions) and this repository's own Git history:
+
+```bash
+# Linux / WSL (portable mode, zero private data)
+bash eval/reproduce.sh --mode portable
+
+# Windows PowerShell (calls WSL)
+powershell -NoProfile -ExecutionPolicy Bypass -File eval/reproduce.ps1 -Mode portable
+
+# Real local corpus mode (if ~/multi-ai-data is populated)
+bash eval/reproduce.sh --mode local
+```
+
+**Expected output (`--mode portable`, verified on `v0.8.0-eval`)**:
+```text
+Ran 41 tests ... OK
+Ran 8 tests ... OK
+[import] {"written": 54, "skipped": 0, "byKind": {"message": 40, "change": 0, "session": 14}, "collectionCount": 54}
+================ PORTABLE REPRO SUMMARY ================
+Spike Determinism : 30/30 (100.0%)
+3-Path single_heavy        : success=22/22 (100.0%), mean_tokens=1724 (+0.0% vs heavy)
+3-Path small_first_routing : success=22/22 (100.0%), mean_tokens=1172 (+32.1% vs heavy)
+3-Path cached_routing      : success=22/22 (100.0%), mean_tokens=1052 (+39.0% vs heavy)
+3-Path small_only          : success=14/22 (63.6%),  mean_tokens=712  (+58.7% vs heavy)
+========================================================
+```
+
+Full docs: **[PRODUCT.md](PRODUCT.md)** · **[eval/FAILURE_TAXONOMY.md](eval/FAILURE_TAXONOMY.md)** · **[docs/eval-baseline-2026-12-11.md](docs/eval-baseline-2026-12-11.md)** · **[docs/eval-v0.8.0-after.md](docs/eval-v0.8.0-after.md)** · **[docs/spike-10x3-report.md](docs/spike-10x3-report.md)**.
+
+> **Benchmark note**: the `95.9/100` figure below is a **historical synthetic-fixture** result (2026-12-04) and is **not** used as a current reliability metric.
 
 ---
 

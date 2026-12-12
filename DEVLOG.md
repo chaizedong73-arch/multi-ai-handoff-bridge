@@ -78,3 +78,23 @@ Qoder 账号 UID：⬜（按赛题要求只填提交表单，不写入仓库）
 - 正文标记：本条为 `DEVLOG.md` AGY 块 1 对，同步追加 `维护日志.md` 1 对。
 - 待办 / 风险：Spike 通过（`CONTINUE`），下一步进入 P2（同批任务单模型/小模型优先路由/缓存三路径，输出 tokens-per-task vs 成功率散点）；暂仅本地 commit。
 <!--/@AGY-->
+
+<!--@AGY 2026-12-12T03:06-->
+## v0.8.0-eval 交付冲刺：生产可靠性加固 + 14 类恢复率表 + 三路径散点 + 一键复现 〔AGY·12-12 03:06〕
+
+- 改了什么：
+  1. 生产可靠性加固：`backend/handoff_brief.py`（输入清洗防提示注入、首尾 16-token 预算防上下文溢出与尾部埋藏、`_safe_retrieve` 瞬时重试/分面隔离/异常行隔离、60 KiB 输出上限、显式 `repo_dirs` 不被隐式提示仓污染）、`backend/repo_evidence.py`（`log:<file>:<line> · <repo>` 仓名消歧）、`backend/dispatch.py`（瞬时异常重试、结构化 `errorCode` 回执、跨源放宽重捞）、`mcp/handoff-bridge-mcp.mjs`（JSON-RPC `-32700/-32600/-32602` 与参数限长）。
+  2. 14 类恢复率与一页分布图：`eval/eval_14class_recovery.py`、`docs/recovery-14class-v0.8.0.md`、`docs/failure-distribution-v0.8.0.svg`。
+  3. 三路径散点：`eval/eval_three_paths.py`、`docs/tokens-vs-success-v0.8.0.md`、`docs/tokens-vs-success-scatter-v0.8.0.svg`。
+  4. 一键便携复现：`eval/fixtures/portable_corpus/events.jsonl`、`eval/reproduce.py`、`eval/reproduce.sh`、`eval/reproduce.ps1`；同步更新 `README.md`、`README.zh-CN.md`、`PRODUCT.md` 与 `docs/eval-v0.8.0-after.md`。
+- 为什么：完成项目 C 交付冲刺四项硬指标（14 类分母=注入次数恢复率表、单模型/路由/缓存散点、README 一键复现、一页失败分布图），所有数字带性能三元组且零编造。
+- 依据（Ryzen 7 8745HS / 9.7 GB RAM / CPU-only ONNX `intra=1,inter=1` / `concurrency=1`）：
+  - 49/49 单测全绿（零回归）；
+  - 44 任务真实基线：`77.3% (34/44) → 95.5% (42/44)`，引用准确率 `99.5% → 100.0% (1,623/1,623)`，Dispatch 恢复率 `35.7% → 71.4% (10/14)`，热态 P50/P95 `2,288/3,431 ms → 1,033/1,745 ms`；
+  - 14 类 42 注入：主动恢复 `78.6% (33/42)`、安全受控 `90.5% (38/42)`、0 崩溃、诚实保留 4 项未缓解短板；
+  - 三路径 120 次真实调用（本机 `tokenizer.json`）：`single_heavy` 96.7% / 10,862 tok → `small_first_routing` 96.7% / 4,164 tok (-61.7%) → `cached_routing` 96.7% / 3,853 tok (-64.5%)，P50 1,348 ms → 59.8 ms（-22.5×）；
+  - 零私有数据 `bash eval/reproduce.sh --mode portable` 实跑 exit 0 通过。
+- 影响面：核心检索简报/派工/MCP 错误与预算边界、评测套件及公开文档；兼容全部既有接口与 41 项回归/安全契约。
+- 正文标记：本条为 `DEVLOG.md` AGY 块 1 对，同步追加 `维护日志.md` 1 对；打标注标签 `v0.8.0-eval`。
+- 待办 / 风险：诚实保留的 4 项短板（在线越界行号校验、在线 token 引用错配校验、缺失 citation 强隔离、语料未覆盖复合词召回）可作为下一阶段迭代；暂仅本地 commit + tag，未 push。
+<!--/@AGY-->

@@ -24,26 +24,61 @@
 
 ---
 
-## 可靠性与评测基线（项目 C，2026-12-11）
+## 可靠性与评测工程交付（`v0.8.0-eval`，2026-12-12）
 
-已在真实本机语料上落地 **44 任务轨迹级评测集**（`eval/benchmark_v1.json`）与 **14 类失败分类学**（`eval/FAILURE_TAXONOMY.md`），零业务代码改动跑出首轮真实基线：
+在真实本机语料（`3,963` 索引块、`58,559` 行原始 `events.jsonl`、真实 Git 仓库、真实 MCP stdio）上完成 **14 类故障注入恢复矩阵**、**三路径 `tokens-per-task vs 成功率` 散点** 与 **零私有数据一键复现**：
 
 - **单测与契约**：**49/49 全绿**（`test_v076.py` 19 + `test_security.py` 22 + `eval/test_eval_harness.py` 5 + `eval/test_spike_10x3.py` 3）。
-- **48h Spike（10 真实任务 × 3 类失败 = 30 确定性格，结论 `CONTINUE`）**：
-  - **Raw v0.7.6 → Guarded 多策略恢复**：恢复成功率 **`0.0%`（`0/30`，崩溃 17）→ `56.7%`（`17/30`，崩溃 0，安全 Fail-Closed 9）**；P95 延迟 **`73,170.4 ms → 6,947.9 ms`**（降低 **10.5×**，`concurrency=1`，30 格注入输入字符 `min=22 / P50=46.0 / P95=58,623.9 / max=74,200`）。
-  - **Kill Criteria**：双轮重跑确定性复现率 **`30/30`（100.0%）**；L1/L2/L3 阶梯区分度明显（`100% / 33.3% / 22.2%`），暴露 `F10_CITATION_UNGROUNDED`（L2 越界行号）、`F7_EMPTY_RETRIEVAL`（L2 尾部埋藏主题截断）与 `F4_CONTEXT_OVERFLOW`（L3 响应体膨胀超 8s SLA）。
-  - 完整 10×3 恢复表与一页失败分布图：**[docs/spike-10x3-report.md](docs/spike-10x3-report.md)** · **[docs/spike-10x3-distribution.svg](docs/spike-10x3-distribution.svg)**。
-- **任务成功率**：**77.3%（`34 / 44`）**（`handoff_brief` 14/14、`dispatch` 4/10、`git_grounding` 5/6、`guardrail` 4/7、`mcp_stdio` 7/7）；轨迹序列合规率 **100.0%（`44 / 44`）**。
-- **引用准确率（Live）**：**99.5%（`1,513 / 1,521`）**，逐条直读 58,559 行原始 `events.jsonl`、`git show` 与仓库维护日志核验（悬空 `8`、错配 `0`）。
-- **失败恢复率（Dispatch）**：**35.7%（`5 / 14`）**——21 个正向子任务中 14 个首轮质检失败并触发换策略重捞，第 2 轮仅恢复 5 个。
-- **延迟实测（`concurrency=1`）**：同进程热态 **P50 = 2,288.2 ms / P95 = 3,430.9 ms**（`N=36`）；冷启动样本 `8,020.7 ms`（Python）、`13,769.0 ms`（MCP）、`31,769.0 ms`（MCP 32 KiB 溢出）。
+- **44 任务基准对照（Before `24392c6` → 加固后 `v0.8.0-eval`）**：
+  - **任务成功率**：**`77.3%`（`34/44`）→ `95.5%`（`42/44`，`+18.2%`）**；轨迹序列合规率 **`100.0%`（`44/44`）**。
+  - **引用准确率（Live）**：**`99.5%`（`1,513/1,521`）→ `100.0%`（`1,623/1,623`，0 悬空 / 0 错配）**。
+  - **Dispatch 失败恢复率**：**`35.7%`（`5/14`）→ `71.4%`（`10/14`，2.0×）**。
+  - **热态延迟（`concurrency=1`，`N=36`）**：P50 **`2,288.2 → 1,032.5 ms`**，P95 **`3,430.9 → 1,744.7 ms`**，max **`21,110.1 → 1,913.0 ms`**（`-11.0×`）。
+- **14 类故障注入恢复率表（`F1`–`F14`，分母 = `42` 次注入失败）**：
+  - **主动恢复率**：**`78.6%`（`33/42`）** · **安全受控率（恢复 + Fail-Closed）**：**`90.5%`（`38/42`）** · **未捕获崩溃**：**`0/42`（`0.0%`）** · **P50/P95**：`1,118.9 / 2,160.2 ms`。
+  - **诚实保留 4 项真实短板**：`R30`（`F10` 越界整数行号）、`R31`（`F11` 伪造正文错配）、`R34`（`F12` 剥离半数出处字段）、`R39`（`F13` 语料未覆盖复合词）。
+  - 完整表与一页失败分布图：**[docs/recovery-14class-v0.8.0.md](docs/recovery-14class-v0.8.0.md)** · **[docs/failure-distribution-v0.8.0.svg](docs/failure-distribution-v0.8.0.svg)**。
+- **三路径 `tokens-per-task vs 成功率` 散点（同批 30 次真实调用 × 4 路径 = 120 次，本机真实 `tokenizer.json` 计量）**：
+  - `single_heavy`（单重路径）：**`96.7%`（`29/30`）**，均值 **`10,862` tok/任务**，P50 `1,348.3 ms`
+  - `small_first_routing`（小模型优先路由）：**`96.7%`（`29/30`）**，均值 **`4,164` tok/任务（省 `61.7%`）**，P50 `110.7 ms`（**提速 12.2×**），升级率 `40%`
+  - `cached_routing`（路由 + 双层缓存）：**`96.7%`（`29/30`）**，均值 **`3,853` tok/任务（省 `64.5%`）**，P50 `59.8 ms`（**提速 22.5×**），Brief/Embed 缓存命中 `33% / 32%`
+  - `small_only`（纯轻参照）：`70.0%`（`21/30`），`2,005` tok/任务（省 `81.5%`），P50 `66.0 ms`（9 次 `F7_EMPTY_RETRIEVAL` 失败）
+  - 报告与散点图：**[docs/tokens-vs-success-v0.8.0.md](docs/tokens-vs-success-v0.8.0.md)** · **[docs/tokens-vs-success-scatter-v0.8.0.svg](docs/tokens-vs-success-scatter-v0.8.0.svg)**。
 - **性能三元组（硬件 / 并发 / 输入长度分布）**：
   - **硬件**：`AMD Ryzen 7 8745HS`（12 逻辑核）、`9.7 GB RAM`、纯 CPU ONNX `light` 后端（`ORT 1.32.0`, `intra=1, inter=1`）、`WSL2 Linux 6.18.58.1`、`Python 3.14.4`、`Node v24.15.0`。
   - **并发**：`concurrency = 1`（顺序单 worker；冷/热启动分开统计）。
-  - **输入长度分布**：44 任务输入字符 `min=2 / P50=58.0 / P95=207.5 / max=44,801`（近似 token `min=1 / P50=20.0 / P95=27.7 / max=14,000`）；生产索引 `3,963` 块 / 原始事件 `58,559` 行。
-- **基线暴露的 4 类真实系统缺陷（10/44 失败）**：`F13_RECOVERY_FAILED` 恢复率偏低（6）、`F14_GUARDRAIL_BREACH` 提示注入逃逸出伪造章节（2）、`F10_CITATION_UNGROUNDED` 多仓日志引用未标仓名（1）、`F4_CONTEXT_OVERFLOW` 超长输入无预算致简报膨胀至 82.5 KiB（1）。
+  - **输入长度分布**：44 任务输入字符 `min=2 / P50=58.0 / P95=207.5 / max=44,801`；14 类注入字符 `min=14 / P50=40.0 / P95=43,897 / max=1,048,640`；三路径 30 次调用字符 `min=22 / P50=44.0 / P95=71.0 / max=78`；索引 `3,963` 块 / 原始事件 `58,559` 行。
 
-路线图：**[PRODUCT.md](PRODUCT.md)** · 失败分类学：**[eval/FAILURE_TAXONOMY.md](eval/FAILURE_TAXONOMY.md)** · 基线报告：**[docs/eval-baseline-2026-12-11.md](docs/eval-baseline-2026-12-11.md)** · M1 审计：**[docs/audit-2026-12-11.md](docs/audit-2026-12-11.md)**。
+### 一键复现（命令 + 数据 + 预期输出）
+
+无需私有数据、无需 API Key、无需 GPU——直接使用仓库自带公开夹具 **[eval/fixtures/portable_corpus/events.jsonl](eval/fixtures/portable_corpus/events.jsonl)**（40 条合成事件 + 14 会话）与本仓 Git 历史即可端到端复现：
+
+```bash
+# Linux / WSL（便携模式，零私有数据）
+bash eval/reproduce.sh --mode portable
+
+# Windows PowerShell（自动调用 WSL）
+powershell -NoProfile -ExecutionPolicy Bypass -File eval/reproduce.ps1 -Mode portable
+
+# 本机真实语料模式（若已建 ~/multi-ai-data 索引）
+bash eval/reproduce.sh --mode local
+```
+
+**预期输出（`--mode portable`，已在 `v0.8.0-eval` 实跑验证）**：
+```text
+Ran 41 tests ... OK
+Ran 8 tests ... OK
+[import] {"written": 54, "skipped": 0, "byKind": {"message": 40, "change": 0, "session": 14}, "collectionCount": 54}
+================ PORTABLE REPRO SUMMARY ================
+Spike Determinism : 30/30 (100.0%)
+3-Path single_heavy        : success=22/22 (100.0%), mean_tokens=1724 (+0.0% vs heavy)
+3-Path small_first_routing : success=22/22 (100.0%), mean_tokens=1172 (+32.1% vs heavy)
+3-Path cached_routing      : success=22/22 (100.0%), mean_tokens=1052 (+39.0% vs heavy)
+3-Path small_only          : success=14/22 (63.6%),  mean_tokens=712  (+58.7% vs heavy)
+========================================================
+```
+
+完整文档：**[PRODUCT.md](PRODUCT.md)** · **[eval/FAILURE_TAXONOMY.md](eval/FAILURE_TAXONOMY.md)** · **[docs/eval-baseline-2026-12-11.md](docs/eval-baseline-2026-12-11.md)** · **[docs/eval-v0.8.0-after.md](docs/eval-v0.8.0-after.md)** · **[docs/spike-10x3-report.md](docs/spike-10x3-report.md)**。
 
 > **基准说明**：下方 `95.9/100` 是 2026-12-04 的**历史合成样例**结果，不作为当前可靠性指标。
 

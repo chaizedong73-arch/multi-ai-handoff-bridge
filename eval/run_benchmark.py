@@ -303,14 +303,15 @@ class LiveCitationVerifier:
         resolved_roots = [Path(r).resolve() for r in repo_dirs if Path(r).exists()]
         roots_by_name = {r.name: r for r in resolved_roots}
         git_refs = re.findall(r"^\s*-\s+git:([0-9a-f]{6,40})\s+·\s+[\d-]+\s+·\s+([^\s—]+)\s+—\s+(.+)$", sec, re.M)
-        log_refs = re.findall(r"^\s*-\s+log:([^:\n]+):(\d+)\s+—\s+(.+)$", sec, re.M)
+        log_refs_named = re.findall(r"^\s*-\s+log:([^:\s\n]+):(\d+)\s+·\s+([^\s—]+)\s+—\s+(.+)$", sec, re.M)
+        log_refs_plain = re.findall(r"^\s*-\s+log:([^:\s\n]+):(\d+)\s+—\s+(.+)$", sec, re.M)
 
-        total = len(git_refs) + len(log_refs)
+        total = len(git_refs) + len(log_refs_named) + len(log_refs_plain)
         verified = ungrounded = mismatched = 0
         bad_samples: List[Dict[str, Any]] = []
 
         for sha, rname, subj in git_refs:
-            root = roots_by_name.get(rname) or (resolved_roots[0] if len(resolved_roots) == 1 else None)
+            root = roots_by_name.get(rname) or (REPOS_DIR / rname if (REPOS_DIR / rname).is_dir() else None) or (resolved_roots[0] if len(resolved_roots) == 1 else None)
             if root is None:
                 ungrounded += 1
                 bad_samples.append({"ref": f"git:{sha}", "reason": "repo_not_in_explicit_roots"})
@@ -334,14 +335,18 @@ class LiveCitationVerifier:
                 ungrounded += 1
                 bad_samples.append({"ref": f"git:{sha}", "reason": "sha_not_found"})
 
-        for fname, lno_s, snippet in log_refs:
+        all_logs = [(fn, ln, rn, sn) for (fn, ln, rn, sn) in log_refs_named] + [(fn, ln, None, sn) for (fn, ln, sn) in log_refs_plain]
+        for fname, lno_s, rname, snippet in all_logs:
             lno = int(lno_s)
-            candidates = [root / fname for root in resolved_roots if (root / fname).is_file()]
+            if rname:
+                target_root = roots_by_name.get(rname) or (REPOS_DIR / rname if (REPOS_DIR / rname).is_dir() else None)
+                candidates = [target_root / fname] if (target_root and (target_root / fname).is_file()) else []
+            else:
+                candidates = [root / fname for root in resolved_roots if (root / fname).is_file()]
             if not candidates:
                 ungrounded += 1
                 bad_samples.append({"ref": f"log:{fname}:{lno}", "reason": "file_not_found"})
                 continue
-            # Check across all explicitly supplied repos that contain fname
             found_in_range = False
             found_match = False
             for cand in candidates:

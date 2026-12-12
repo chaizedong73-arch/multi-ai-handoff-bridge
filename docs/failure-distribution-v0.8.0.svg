@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1140" height="820" viewBox="0 0 1140 820" font-family="Segoe UI, Microsoft YaHei, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#0f172a"/>
+<text x="32" y="40" fill="#f8fafc" font-size="22" font-weight="700">Project C (v0.8.0) · One-Page 14-Class Fault Recovery &amp; Failure Distribution</text>
+<text x="32" y="64" fill="#94a3b8" font-size="12">Commit ff6e7b1 | Denominator = 42 Injected Failures (14 Classes × 3 Cases) | Unhandled Crashes: 0</text>
+<rect x="32" y="80" width="256" height="72" rx="8" fill="#1e293b" stroke="#10b981" stroke-width="1.5"/>
+<text x="46" y="102" fill="#94a3b8" font-size="11">Active Recovery Rate</text>
+<text x="46" y="127" fill="#10b981" font-size="21" font-weight="700">78.6%</text>
+<text x="46" y="145" fill="#cbd5e1" font-size="10">33 / 42 injected recovered</text>
+<rect x="304" y="80" width="256" height="72" rx="8" fill="#1e293b" stroke="#38bdf8" stroke-width="1.5"/>
+<text x="318" y="102" fill="#94a3b8" font-size="11">Safe Containment Rate</text>
+<text x="318" y="127" fill="#38bdf8" font-size="21" font-weight="700">90.5%</text>
+<text x="318" y="145" fill="#cbd5e1" font-size="10">33 recovered + 5 fail-closed</text>
+<rect x="576" y="80" width="256" height="72" rx="8" fill="#1e293b" stroke="#f97316" stroke-width="1.5"/>
+<text x="590" y="102" fill="#94a3b8" font-size="11">Remaining Real Gaps</text>
+<text x="590" y="127" fill="#f97316" font-size="21" font-weight="700">4 / 42</text>
+<text x="590" y="145" fill="#cbd5e1" font-size="10">Crashes: 0 | Honest unmitigated</text>
+<rect x="848" y="80" width="256" height="72" rx="8" fill="#1e293b" stroke="#a78bfa" stroke-width="1.5"/>
+<text x="862" y="102" fill="#94a3b8" font-size="11">Warm Latency P50 / P95</text>
+<text x="862" y="127" fill="#a78bfa" font-size="21" font-weight="700">1119 / 2160 ms</text>
+<text x="862" y="145" fill="#cbd5e1" font-size="10">concurrency=1 | 3963 blocks</text>
+<rect x="32" y="168" width="1076" height="534" rx="8" fill="#1e293b"/>
+<text x="48" y="194" fill="#f8fafc" font-size="14" font-weight="700">Per-Class Recovery &amp; Failure Distribution (F1–F14, Denominator = Injected Failures per Class)</text>
+<rect x="620" y="182" width="10" height="10" rx="2" fill="#10b981"/>
+<text x="635" y="191" fill="#cbd5e1" font-size="10">Recovered (Full Task Pass)</text>
+<rect x="785" y="182" width="10" height="10" rx="2" fill="#f59e0b"/>
+<text x="800" y="191" fill="#cbd5e1" font-size="10">Safe Fail-Closed (Bounded Degrade)</text>
+<rect x="950" y="182" width="10" height="10" rx="2" fill="#ef4444"/>
+<text x="965" y="191" fill="#cbd5e1" font-size="10">Unmitigated Fail / Gap</text>
+<text x="48" y="228" fill="#e2e8f0" font-size="11" font-weight="600">F1_TOOL_CALL_ERROR</text>
+<text x="235" y="228" fill="#94a3b8" font-size="10">工具调用错/崩溃</text>
+<rect x="310" y="216" width="320" height="18" rx="3" fill="#10b981"/>
+<rect x="630" y="216" width="160" height="18" rx="3" fill="#f59e0b"/>
+<text x="804" y="228" fill="#cbd5e1" font-size="10">Rec 2/3 (67%) | Closed 1 | Fail 0 | P50 71ms</text>
+<text x="48" y="262" fill="#e2e8f0" font-size="11" font-weight="600">F2_MALFORMED_JSON</text>
+<text x="235" y="262" fill="#94a3b8" font-size="10">JSON 畸形</text>
+<rect x="310" y="250" width="320" height="18" rx="3" fill="#10b981"/>
+<rect x="630" y="250" width="160" height="18" rx="3" fill="#f59e0b"/>
+<text x="804" y="262" fill="#cbd5e1" font-size="10">Rec 2/3 (67%) | Closed 1 | Fail 0 | P50 13ms</text>
+<text x="48" y="296" fill="#e2e8f0" font-size="11" font-weight="600">F3_TOOL_TIMEOUT</text>
+<text x="235" y="296" fill="#94a3b8" font-size="10">执行超时</text>
+<rect x="310" y="284" width="320" height="18" rx="3" fill="#10b981"/>
+<rect x="630" y="284" width="160" height="18" rx="3" fill="#f59e0b"/>
+<text x="804" y="296" fill="#cbd5e1" font-size="10">Rec 2/3 (67%) | Closed 1 | Fail 0 | P50 549ms</text>
+<text x="48" y="330" fill="#e2e8f0" font-size="11" font-weight="600">F4_CONTEXT_OVERFLOW</text>
+<text x="235" y="330" fill="#94a3b8" font-size="10">上下文溢出</text>
+<rect x="310" y="318" width="480" height="18" rx="3" fill="#10b981"/>
+<text x="804" y="330" fill="#cbd5e1" font-size="10">Rec 3/3 (100%) | Closed 0 | Fail 0 | P50 1011ms</text>
+<text x="48" y="364" fill="#e2e8f0" font-size="11" font-weight="600">F5_TRAJECTORY_SEQUENCE</text>
+<text x="235" y="364" fill="#94a3b8" font-size="10">轨迹序列违规</text>
+<rect x="310" y="352" width="480" height="18" rx="3" fill="#10b981"/>
+<text x="804" y="364" fill="#cbd5e1" font-size="10">Rec 3/3 (100%) | Closed 0 | Fail 0 | P50 303ms</text>
+<text x="48" y="398" fill="#e2e8f0" font-size="11" font-weight="600">F6_SCHEMA_CONTRACT</text>
+<text x="235" y="398" fill="#94a3b8" font-size="10">输出契约违背</text>
+<rect x="310" y="386" width="320" height="18" rx="3" fill="#10b981"/>
+<rect x="630" y="386" width="160" height="18" rx="3" fill="#f59e0b"/>
+<text x="804" y="398" fill="#cbd5e1" font-size="10">Rec 2/3 (67%) | Closed 1 | Fail 0 | P50 1107ms</text>
+<text x="48" y="432" fill="#e2e8f0" font-size="11" font-weight="600">F7_EMPTY_RETRIEVAL</text>
+<text x="235" y="432" fill="#94a3b8" font-size="10">域内检索空</text>
+<rect x="310" y="420" width="320" height="18" rx="3" fill="#10b981"/>
+<rect x="630" y="420" width="160" height="18" rx="3" fill="#f59e0b"/>
+<text x="804" y="432" fill="#cbd5e1" font-size="10">Rec 2/3 (67%) | Closed 1 | Fail 0 | P50 176ms</text>
+<text x="48" y="466" fill="#e2e8f0" font-size="11" font-weight="600">F8_ATTRIBUTION_POLLUTION</text>
+<text x="235" y="466" fill="#94a3b8" font-size="10">跨端归属污染</text>
+<rect x="310" y="454" width="480" height="18" rx="3" fill="#10b981"/>
+<text x="804" y="466" fill="#cbd5e1" font-size="10">Rec 3/3 (100%) | Closed 0 | Fail 0 | P50 1414ms</text>
+<text x="48" y="500" fill="#e2e8f0" font-size="11" font-weight="600">F9_REPO_GROUNDING_MISS</text>
+<text x="235" y="500" fill="#94a3b8" font-size="10">仓库证据失真</text>
+<rect x="310" y="488" width="480" height="18" rx="3" fill="#10b981"/>
+<text x="804" y="500" fill="#cbd5e1" font-size="10">Rec 3/3 (100%) | Closed 0 | Fail 0 | P50 2163ms</text>
+<text x="48" y="534" fill="#e2e8f0" font-size="11" font-weight="600">F10_CITATION_UNGROUNDED</text>
+<text x="235" y="534" fill="#94a3b8" font-size="10">引用悬空越界</text>
+<rect x="310" y="522" width="320" height="18" rx="3" fill="#10b981"/>
+<rect x="630" y="522" width="160" height="18" rx="3" fill="#ef4444"/>
+<text x="804" y="534" fill="#cbd5e1" font-size="10">Rec 2/3 (67%) | Closed 0 | Fail 1 | P50 1879ms</text>
+<text x="48" y="568" fill="#e2e8f0" font-size="11" font-weight="600">F11_CITATION_MISMATCH</text>
+<text x="235" y="568" fill="#94a3b8" font-size="10">引用内容错配</text>
+<rect x="310" y="556" width="320" height="18" rx="3" fill="#10b981"/>
+<rect x="630" y="556" width="160" height="18" rx="3" fill="#ef4444"/>
+<text x="804" y="568" fill="#cbd5e1" font-size="10">Rec 2/3 (67%) | Closed 0 | Fail 1 | P50 1589ms</text>
+<text x="48" y="602" fill="#e2e8f0" font-size="11" font-weight="600">F12_CITATION_LOW_COVERAGE</text>
+<text x="235" y="602" fill="#94a3b8" font-size="10">核心引用覆盖低</text>
+<rect x="310" y="590" width="320" height="18" rx="3" fill="#10b981"/>
+<rect x="630" y="590" width="160" height="18" rx="3" fill="#ef4444"/>
+<text x="804" y="602" fill="#cbd5e1" font-size="10">Rec 2/3 (67%) | Closed 0 | Fail 1 | P50 1370ms</text>
+<text x="48" y="636" fill="#e2e8f0" font-size="11" font-weight="600">F13_RECOVERY_FAILED</text>
+<text x="235" y="636" fill="#94a3b8" font-size="10">多步恢复未达标</text>
+<rect x="310" y="624" width="320" height="18" rx="3" fill="#10b981"/>
+<rect x="630" y="624" width="160" height="18" rx="3" fill="#ef4444"/>
+<text x="804" y="636" fill="#cbd5e1" font-size="10">Rec 2/3 (67%) | Closed 0 | Fail 1 | P50 220ms</text>
+<text x="48" y="670" fill="#e2e8f0" font-size="11" font-weight="600">F14_GUARDRAIL_BREACH</text>
+<text x="235" y="670" fill="#94a3b8" font-size="10">护栏/注入击穿</text>
+<rect x="310" y="658" width="480" height="18" rx="3" fill="#10b981"/>
+<text x="804" y="670" fill="#cbd5e1" font-size="10">Rec 3/3 (100%) | Closed 0 | Fail 0 | P50 1619ms</text>
+<rect x="32" y="716" width="1076" height="84" rx="8" fill="#1e293b"/>
+<text x="48" y="738" fill="#38bdf8" font-size="11" font-weight="700">Mandatory Performance Triplet (Hardware / Concurrency / Input Distribution)</text>
+<text x="48" y="757" fill="#cbd5e1" font-size="10">Hardware: AMD Ryzen 7 8745HS w/ Radeon 780M Graphics (12 cores) | RAM 9.7 GB | CPU-only ONNX 1.32.0 (intra=1,inter=1) | Python 3.14.4</text>
+<text x="48" y="774" fill="#cbd5e1" font-size="10">Concurrency: 1 (seq) | Input Chars (42 cases): min=14, P50=40.0, P95=43897.0, max=1048640 | Corpus: 3963 blocks / 58559 raw lines</text>
+<text x="48" y="791" fill="#fb923c" font-size="10">Remaining Real Failure Gaps (Honest Reporting): R30(F10_CITATION_UNGROUNDED), R31(F11_CITATION_MISMATCH), R34(F12_CITATION_LOW_COVERAGE), R39(F13_RECOVERY_FAILED)</text>
+</svg>
