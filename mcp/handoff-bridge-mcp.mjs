@@ -244,15 +244,28 @@ async function handle(m) {
       return;
     case 'tools/call': {
       if (!isReq) return;
-      const name = params && params.name;
-      const args = (params && params.arguments) || {};
+      if (!params || typeof params !== 'object' || Array.isArray(params)) return replyErr(id, -32602, 'params must be an object');
+      const name = params.name;
+      const rawArgs = params.arguments === undefined ? {} : params.arguments;
+      if (!rawArgs || typeof rawArgs !== 'object' || Array.isArray(rawArgs)) return replyErr(id, -32602, 'arguments must be an object');
+      const args = rawArgs;
       if (name !== TOOL.name) return replyErr(id, -32602, `unknown tool: ${name}`);
       const { src, dst, topic, intent, repo_dirs = [] } = args;
       if (!Array.isArray(repo_dirs) || repo_dirs.some(p => typeof p !== 'string')) return replyErr(id, -32602, 'repo_dirs must be an array of strings');
       const missing = ['src', 'dst', 'topic', 'intent'].filter((k) => !args[k] || !String(args[k]).trim());
       if (missing.length) return reply(id, { content: [{ type: 'text', text: `缺少参数: ${missing.join(', ')}` }], isError: true });
-      log(`tools/call ${src}->${dst} topic="${String(topic).slice(0, 50)}" (host=${CFG.agent})`);
-      const r = await runBrief({ src: String(src), dst: String(dst), topic: String(topic), intent: String(intent), repo_dirs });
+      const capField = (s, maxLen = 4096) => {
+        const str = String(s);
+        if (str.length <= maxLen) return str;
+        log(`input field truncated from ${str.length} to ${maxLen} chars`);
+        const head = str.slice(0, Math.floor(maxLen * 0.6));
+        const tail = str.slice(-Math.floor(maxLen * 0.4));
+        return `${head} ${tail}`;
+      };
+      const safeTopic = capField(topic, 4096);
+      const safeIntent = capField(intent, 2048);
+      log(`tools/call ${src}->${dst} topic="${safeTopic.slice(0, 50)}" (host=${CFG.agent})`);
+      const r = await runBrief({ src: String(src), dst: String(dst), topic: safeTopic, intent: safeIntent, repo_dirs });
       reply(id, { content: [{ type: 'text', text: r.text }], isError: !r.ok });
       return;
     }
@@ -272,7 +285,16 @@ process.stdin.on('data', (chunk) => {
     buf = buf.slice(nl + 1);
     if (!line) continue;
     let m;
-    try { m = JSON.parse(line); } catch (e) { log('bad json line:', e.message); continue; }
+    try { m = JSON.parse(line); } catch (e) {
+      log('bad json line:', e.message);
+      replyErr(null, -32700, 'Parse error');
+      continue;
+    }
+    if (!m || typeof m !== 'object' || Array.isArray(m) || typeof m.method !== 'string') {
+      const reqId = (m && typeof m === 'object' && !Array.isArray(m) && m.id !== undefined) ? m.id : null;
+      replyErr(reqId, -32600, 'Invalid Request');
+      continue;
+    }
     Promise.resolve(handle(m)).catch((e) => {
       log('handler error:', e && e.stack || e);
       if (m && m.id !== undefined && m.id !== null) replyErr(m.id, -32603, String(e && e.message || e));

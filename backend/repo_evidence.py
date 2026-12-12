@@ -115,7 +115,7 @@ def collect_evidence(repo_dirs=(), hints=(), kws=()):
                 data, mtime = read
                 for n, row in enumerate(data.decode("utf-8-sig", errors="replace").splitlines(), 1):
                     if row.strip() and hits(row):
-                        log_rows.append((hits(row), mtime, n, f"  - log:{file.name}:{n} — {row.strip()[:240]}"))
+                        log_rows.append((hits(row), mtime, n, f"  - log:{file.name}:{n} · {root.name} — {row.strip()[:240]}"))
             except OSError:
                 continue
         matched = sorted((row for row in commits if row[0]), reverse=True)[:8]

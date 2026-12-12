@@ -189,25 +189,23 @@ def quality_check(objective: str, evidence: List[Dict], ref_at: int) -> Dict:
 def requery_params(objective: str, target: Dict, quality: Dict, round_no: int) -> Dict:
     """资料不够时**换检索策略**（不是重问同一句）——返回下一轮 hybrid_search 的过滤参数。
 
-    映射 v1 草稿的重查手法（仅按硬门槛 coverage/authority 驱动）：
-    - coverage 不达标 → 换限定/拆更细：放宽到整 owner（去掉 sessionId）扩大资料面。
-    - authority 不达标 → 加限定：只看 change（一手产出，可溯源强度更高）。
-    - 第 2 轮仍不够 → 反向查：整 owner 全类型，最大化召回。
+    - coverage 不达标 → 放宽到整 owner + 扩大 top_k，且在目标 owner 仍不足时放宽跨 owner 检索。
+    - authority 不达标 → 不强锁稀缺的 kind=change，改为全类型宽召回以保住带 file:line 的一手/二手证据。
+    - 第 2 轮起仍不够 → 全语料反向查（owner=None, kind=None, sessionId=None），最大化召回。
     """
     owner = target.get("owner")
     sid = target.get("sessionId")
     failed = set(quality.get("failed") or [])
     if round_no >= 2:
-        return {"owner": owner, "kind": None, "sessionId": None, "top_k": config.SEARCH_TOP_K + 4,
-                "strategy": "反向查/全召回"}
-    # coverage 是更根本的缺口：先放宽到整 owner 扩大资料面（换源/拆更细）。
+        return {"owner": None, "kind": None, "sessionId": None, "top_k": config.SEARCH_TOP_K + 12,
+                "strategy": "跨源反向查/全语料召回"}
     if "coverage" in failed:
-        return {"owner": owner, "kind": None, "sessionId": None, "top_k": config.SEARCH_TOP_K + 4,
-                "strategy": "放宽到整 owner（换源/拆更细）"}
-    # 仅 authority 不达标：加限定只看 change（一手产出，可溯源强度更高）。
+        # If round 1 already had weak coverage inside target session, broaden across all owners when owner pool is narrow
+        return {"owner": None, "kind": None, "sessionId": None, "top_k": config.SEARCH_TOP_K + 10,
+                "strategy": "放宽跨源全量召回（去 sessionId/owner 限制）"}
     if "authority" in failed:
-        return {"owner": owner, "kind": "change", "sessionId": sid, "top_k": config.SEARCH_TOP_K,
-                "strategy": "加限定 kind=change"}
+        return {"owner": owner, "kind": None, "sessionId": None, "top_k": config.SEARCH_TOP_K + 8,
+                "strategy": "放宽至整 owner 全类型以提升可溯源权威度"}
     return {"owner": owner, "kind": None, "sessionId": sid, "top_k": config.SEARCH_TOP_K,
             "strategy": "默认"}
 
@@ -222,25 +220,63 @@ def _corpus_newest_at() -> int:
     return newest
 
 
+def _classify_err_code(exc: Exception) -> str:
+    if isinstance(exc, TimeoutError):
+        return "TIMEOUT"
+    if isinstance(exc, OSError):
+        return "SOURCE_UNAVAILABLE"
+    return "INTERNAL"
+
+
 def dispatch_task(task: Dict, max_rounds: int = 2) -> Dict:
-    """对一个子任务跑「捞证据 → 判质量 → 预算内换策略重捞」的闭环，落 receipt。"""
+    """对一个子任务跑「捞证据 → 判质量 → 预算内换策略重捞」的闭环，含瞬时异常重试与结构化降级。"""
     query = task["query"]
     target = task["target"]
-    # 时效参照：被派工 agent 自身的最近活动时间（其会话 mtime），而非全局语料最新时间。
     ref_at = int(target.get("mtime") or 0) or _corpus_newest_at()
     round_no = 0
     params = {"owner": target.get("owner"), "kind": None, "sessionId": target.get("sessionId"),
               "top_k": config.SEARCH_TOP_K, "strategy": "默认"}
     evidence: List[Dict] = []
     quality: Dict = {}
+    last_error_code: Optional[str] = None
     while round_no < max_rounds:
         round_no += 1
-        results, log = store.hybrid_search(
-            query, owner=params["owner"], kind=params["kind"],
-            sessionId=params["sessionId"], top_k=params["top_k"],
-        )
+        results: List[Dict] = []
+        log: Dict = {}
+        round_err: Optional[str] = None
+        for attempt in range(2):  # bounded 1x transient retry per round
+            try:
+                results, log = store.hybrid_search(
+                    query, owner=params["owner"], kind=params["kind"],
+                    sessionId=params["sessionId"], top_k=params["top_k"],
+                )
+                round_err = None
+                break
+            except (TimeoutError, OSError, RuntimeError) as exc:
+                round_err = _classify_err_code(exc)
+                last_error_code = round_err
+                if attempt == 0:
+                    time.sleep(0.02)
+                    continue
+        if round_err is not None:
+            quality = {"coverage": 0.0, "authority": 0.0, "timeliness": 0.0, "consistency": 0.0,
+                       "conflicts": 0, "pass": False, "failed": ["coverage", "authority"], "errorCode": round_err}
+            task["rounds"].append({
+                "round": round_no, "strategy": params["strategy"], "params": {
+                    "owner": params["owner"], "kind": params["kind"],
+                    "sessionId": bool(params["sessionId"]), "top_k": params["top_k"]},
+                "candidates": 0, "mode": f"error:{round_err}", "quality": quality,
+            })
+            _log("dispatch.round", {"taskId": task["taskId"], "round": round_no,
+                                    "strategy": params["strategy"], "hits": 0,
+                                    "qualityPass": False, "failed": ["error"], "errorCode": round_err})
+            if round_no < max_rounds:
+                params = requery_params(query, target, quality, round_no)
+            continue
+
         evidence = results
         quality = quality_check(query, results, ref_at)
+        last_error_code = None
         task["rounds"].append({
             "round": round_no, "strategy": params["strategy"], "params": {
                 "owner": params["owner"], "kind": params["kind"],
@@ -260,16 +296,22 @@ def dispatch_task(task: Dict, max_rounds: int = 2) -> Dict:
     task["quality"] = quality
     task["evidenceVersion"] = _evidence_version(task["taskId"], round_no, evidence)
     task["budget"]["roundsUsed"] = round_no
-    task["status"] = "collected" if evidence else "empty"
+    if last_error_code and not evidence:
+        task["status"] = "error"
+        task["errorCode"] = last_error_code
+    else:
+        task["status"] = "collected" if evidence else "empty"
     task["receipt"] = {
         "success": bool(quality.get("pass")) and bool(evidence),
         "rounds": round_no, "evidenceCount": len(evidence),
         "evidenceVersion": task["evidenceVersion"],
         "topScore": round(evidence[0]["score"], 4) if evidence else 0.0,
+        **({"errorCode": last_error_code} if last_error_code and not evidence else {}),
     }
     _log("dispatch.receipt", {"taskId": task["taskId"], "owner": target.get("owner"),
                               "success": task["receipt"]["success"], "rounds": round_no,
-                              "evidence": len(evidence), "evidenceVersion": task["evidenceVersion"]})
+                              "evidence": len(evidence), "evidenceVersion": task["evidenceVersion"],
+                              **({"errorCode": last_error_code} if last_error_code and not evidence else {})})
     return task
 
 

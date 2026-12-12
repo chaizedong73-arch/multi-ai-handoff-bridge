@@ -475,9 +475,91 @@ def _read_missing_results(dedup, owners, kws, now=None):
         return
 
 
+_MAX_TOPIC_CHARS = 512
+_MAX_HEADER_CHARS = 300
+_MAX_BRIEF_BYTES = 60000
+
+
+def _sanitize_header_field(text: str, max_chars: int = _MAX_HEADER_CHARS) -> Tuple[str, bool]:
+    """Flatten newlines and neutralize injected Markdown headings / forged citation prefixes."""
+    s = re.sub(r"[\r\n]+", " ", str(text or "")).strip()
+    s = re.sub(r"(?:^|\s)#+\s*", " ", s)
+    s = re.sub(r"(?:^|\s)-\s*(?=(?:git|log):)", " ", s, flags=re.I)
+    s = re.sub(r"\s+", " ", s).strip()
+    if len(s) > max_chars:
+        return s[:max_chars].rstrip() + " … [truncated: context budget]", True
+    return s, False
+
+
+def _budget_topic_for_retrieval(topic: str, max_chars: int = _MAX_TOPIC_CHARS) -> Tuple[str, bool]:
+    """Deduplicate tokens and keep head+tail within budget so tail-buried topic keywords survive."""
+    s = re.sub(r"[\r\n]+", " ", str(topic or "")).strip()
+    s = re.sub(r"(?:^|\s)#+\s*", " ", s)
+    tokens = s.split()
+    seen: set = set()
+    deduped: List[str] = []
+    for tok in tokens:
+        tl = tok.lower()
+        if tl not in seen:
+            seen.add(tl)
+            deduped.append(tok)
+    joined = " ".join(deduped)
+    if len(joined) <= max_chars:
+        return joined, False
+    # Head + tail balanced preservation (max 16 tokens: 8 head + 8 tail) so ONNX 128-token window sees both ends
+    if len(deduped) > 16:
+        kept = deduped[:8] + deduped[-8:]
+        joined = " ".join(kept)
+        if len(joined) <= max_chars:
+            return joined, True
+    head_lim = int(max_chars * 0.5)
+    tail_lim = max_chars - head_lim
+    head = joined[:head_lim].rsplit(" ", 1)[0]
+    tail = joined[-tail_lim:].split(" ", 1)[-1]
+    return (head + " " + tail).strip(), True
+
+
 def build_brief(intent: str, topic: str, src: Optional[str], dst: Optional[str], pc_read: Optional[Dict] = None, repo_dirs=None, repo_evidence: bool = True) -> str:
     _NOW = _dt.datetime.now().timestamp()
     _RECENT_CUT = _NOW - 14 * 86400  # 最近 14 天（0.7.2 实时性保障的窗口）
+
+    display_intent, intent_trunc = _sanitize_header_field(intent)
+    display_topic, topic_hdr_trunc = _sanitize_header_field(topic)
+    retrieval_topic, topic_ret_trunc = _budget_topic_for_retrieval(topic)
+    retrieval_intent = re.sub(r"[\r\n]+", " ", str(intent or "")).strip()[:_MAX_TOPIC_CHARS]
+    input_truncated = intent_trunc or topic_hdr_trunc or topic_ret_trunc
+
+    retrieval_errors: List[str] = []
+    retrieval_ok_calls = 0
+
+    def _safe_retrieve(q: str, k: int, owner: Optional[str] = None, after: Optional[float] = None) -> List[Dict]:
+        nonlocal retrieval_ok_calls
+        for attempt in range(2):
+            try:
+                rows = _retrieve(q, k, owner=owner, after=after)
+                clean: List[Dict] = []
+                for r in (rows or []):
+                    if not isinstance(r, dict):
+                        continue
+                    cit = r.get("citation")
+                    txt = r.get("text")
+                    if not isinstance(cit, dict) or not isinstance(txt, str):
+                        continue
+                    raw_ln = cit.get("srcLine")
+                    if raw_ln not in (None, "") and not (isinstance(raw_ln, int) and raw_ln > 0) and not (isinstance(raw_ln, str) and raw_ln.strip().isdigit() and int(raw_ln.strip()) > 0):
+                        continue
+                    clean.append(r)
+                retrieval_ok_calls += 1
+                return clean
+            except TimeoutError as e:
+                if attempt == 0:
+                    continue
+                retrieval_errors.append(type(e).__name__)
+                return []
+            except (OSError, RuntimeError, ValueError, TypeError) as e:
+                retrieval_errors.append(type(e).__name__)
+                return []
+        return []
 
     def _at(r: Dict) -> float:
         try:
@@ -487,42 +569,42 @@ def build_brief(intent: str, topic: str, src: Optional[str], dst: Optional[str],
 
     dedup = _Dedup()
     facets: List[Tuple[str, Optional[str], int]] = [
-        (f"{topic} 接手 项目 交接", None, 30),
-        (f"{topic} 已完成 实现 修复 做成 结果", src, 50),
-        (f"{topic} 决策 方案 结论 改名 整合", src, 30),
-        (f"{topic} 问题 失败 中断 无法 未 待验证", src, 30),
+        (f"{retrieval_topic} 接手 项目 交接", None, 30),
+        (f"{retrieval_topic} 已完成 实现 修复 做成 结果", src, 50),
+        (f"{retrieval_topic} 决策 方案 结论 改名 整合", src, 30),
+        (f"{retrieval_topic} 问题 失败 中断 无法 未 待验证", src, 30),
         # 专门捞"未完成"语义：topic + 线索词，提升 ④ 召回（topic 在前保住精度，不误捞别的项目）
-        (f"{topic} 尚未 还没 未实现 待验证 需首次 未完成 暂不 无法确定", src, 60),
-        (f"{topic} 尚未 还没 未实现 待验证 需首次", None, 50),
-        (f"{topic}", None, 60),
+        (f"{retrieval_topic} 尚未 还没 未实现 待验证 需首次 未完成 暂不 无法确定", src, 60),
+        (f"{retrieval_topic} 尚未 还没 未实现 待验证 需首次", None, 50),
+        (f"{retrieval_topic}", None, 60),
         # 纯 topic 按 owner 召回： peripheral 提及（如"按钮编译PID""基站主页里顺带说进程监测入口"）
         # 在 cue 混合查询里排名很低（实测 deepseek 2411 排 130、chatgpt 4733 排 136），
         # 用不带 cue 的纯 topic 查询各自深捞一遍（k=150），保住召回；精度交给下游锚/小句闸。
-        (f"{topic}", src, 150),
+        (f"{retrieval_topic}", src, 150),
     ]
     if dst:
         # 接手方的完成汇报与未完成线头常由 dst 说出（评估/整合阶段），需对称召回
-        facets.append((f"{intent}", dst, 24))
-        facets.append((f"{topic} 已完成 实现 修复 做成 结果 评估 整合", dst, 40))
-        facets.append((f"{topic} 问题 失败 尚未 还没 未实现 待验证 无法确定", dst, 60))
-        facets.append((f"{topic}", dst, 150))
+        facets.append((f"{retrieval_intent}", dst, 24))
+        facets.append((f"{retrieval_topic} 已完成 实现 修复 做成 结果 评估 整合", dst, 40))
+        facets.append((f"{retrieval_topic} 问题 失败 尚未 还没 未实现 待验证 无法确定", dst, 60))
+        facets.append((f"{retrieval_topic}", dst, 150))
     # 0.7.2 实时性 facet：只在最近 14 天窗口内检索。历史高分条目会整体淹没近期
     # 小会话（实测 11 月里程碑检索分仅 0.26-0.30、进不了 top150），必须靠时间窗
     # 把近期候选单独捞进池。窗口内宇宙小，k 给足（实测 40 会把 Release/安卓交付
     # 这类低分里程碑排在窗口外），识别词会话判定才凑得齐 ≥2 条命中。
-    facets.append((f"{topic}", src, 120, _RECENT_CUT))
-    facets.append((f"{topic} 已完成 实现 修复 发布 交付 验证", None, 40, _RECENT_CUT))
-    facets.append((f"{topic}", None, 80, _RECENT_CUT))
+    facets.append((f"{retrieval_topic}", src, 120, _RECENT_CUT))
+    facets.append((f"{retrieval_topic} 已完成 实现 修复 发布 交付 验证", None, 40, _RECENT_CUT))
+    facets.append((f"{retrieval_topic}", None, 80, _RECENT_CUT))
     if dst:
-        facets.append((f"{topic}", dst, 60, _RECENT_CUT))
+        facets.append((f"{retrieval_topic}", dst, 60, _RECENT_CUT))
     for facet in facets:
         q, own, k = facet[0], facet[1], facet[2]
         after = facet[3] if len(facet) > 3 else None
-        for r in _retrieve(q, k, owner=own, after=after):
+        for r in _safe_retrieve(q, k, owner=own, after=after):
             if _at(r) <= _NOW:
                 dedup.add(r)
 
-    kws = _topic_kws(topic)
+    kws = _topic_kws(retrieval_topic)[:24]
     _read_missing_results(dedup, {o for o in (src, dst) if o}, kws, now=_NOW)
     pair_owners = {o for o in (src, dst) if o}
     def paired(r):
@@ -549,7 +631,7 @@ def build_brief(intent: str, topic: str, src: Optional[str], dst: Optional[str],
         window_end = latest_at
         window_mode = "项目末段相对窗口"
         for owner in (pair_owners or {None}):
-            for r in _retrieve(topic, 180, owner=owner, after=_RECENT_CUT):
+            for r in _safe_retrieve(retrieval_topic, 180, owner=owner, after=_RECENT_CUT):
                 if _at(r) <= min(window_end, _NOW):
                     dedup.add(r)
         # Supplemented small sessions need the same owner-local anchor rule.
@@ -669,13 +751,18 @@ def build_brief(intent: str, topic: str, src: Optional[str], dst: Optional[str],
     L: List[str] = []
     L.append("# 交接简报")
     L.append("")
-    L.append(f"- **接手意图**：{intent}")
+    L.append(f"- **接手意图**：{display_intent}")
     L.append(f"- **交出方 → 接手方**：{src or '(不限)'} → {dst or '(不限)'}")
-    L.append(f"- **检索主题**：{topic}")
+    L.append(f"- **检索主题**：{display_topic}")
     L.append(f"- **生效时间窗**：{window_label}")
     L.append(f"- **锚定会话**：{len(anchors)} 个（topic 命中质量达阈值=项目核心；只 name-drop 一两次的串台会话被排除）")
     L.append(f"- **语料库**：{config.COLLECTION_NAME}（真实 events.jsonl 全量 6 agent）")
     L.append(f"- **生成时间**：{_dt.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}（按需冷启动，非常驻）")
+    if input_truncated:
+        L.append("- **预算保护（CONTEXT_BUDGET）**：输入过长已去重并按首尾预算截断，防止上下文溢出。")
+    if retrieval_errors:
+        uniq_errs = ",".join(sorted(set(retrieval_errors)))
+        L.append(f"- **降级告警（DEGRADED）**：检索后端出现 {len(retrieval_errors)} 次异常（{uniq_errs}），已隔离失败分面并保留可用证据。")
     if pc_read and pc_read.get("hits"):
         L.append(f"- **历史交接记忆**：PowerContext 命中 {len(pc_read['hits'])} 条相关记录（跨次交接复用），"
                  f"最近一条：{_clean(pc_read['hits'][0].get('text', ''))[:80]}")
@@ -798,10 +885,14 @@ def build_brief(intent: str, topic: str, src: Optional[str], dst: Optional[str],
         from repo_evidence import collect_evidence
         explicit = list(repo_dirs or [])
         explicit += [p for p in os.environ.get("HB_REPO_DIRS", "").split(os.pathsep) if p]
-        extra = collect_evidence(explicit, paths if src in {"trae", "qoder"} else [], kws=kws)
+        extra = collect_evidence(explicit, paths if (src in {"trae", "qoder"} and not explicit) else [], kws=kws)
         if extra:
             L.extend(["## ⑩ 补充仓库与维护日志证据（只读 Git / 维护日志，零 LLM）", *extra, ""])
-    return "\n".join(L)
+    rendered = "\n".join(L)
+    raw_b = rendered.encode("utf-8")
+    if len(raw_b) > _MAX_BRIEF_BYTES:
+        rendered = raw_b[: _MAX_BRIEF_BYTES - 120].decode("utf-8", errors="ignore") + "\n\n> [DEGRADED: output truncated at 60 KiB budget]\n"
+    return rendered
 
 
 def main() -> None:
