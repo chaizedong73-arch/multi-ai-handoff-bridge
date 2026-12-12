@@ -114,3 +114,21 @@ Qoder 账号 UID：⬜（按赛题要求只填提交表单，不写入仓库）
 - 正文标记：本条为 `DEVLOG.md` AGY 块 1 对，同步追加 `维护日志.md` 1 对；打标注标签 `v1.0`。
 - 待办 / 风险：当前仅本地 commit 与 `v1.0` tag（未 push）；后续可接入 `career` 6h 定时流水线累积多轮长周期日志及人工耗时对比。
 <!--/@AGY-->
+
+<!--@AGY 2026-12-12T04:35-->
+## v1.1 里程碑：远端推送 + GitHub Actions CI + 3×20 稳定性方差 + 50 任务成本-质量曲线 〔AGY·12-12 04:35〕
+
+- 改了什么：
+  1. 远端推送与 CI：推送 `main`、`v0.8.0-eval`、`v1.0` 至 GitHub；新增 `.github/workflows/portable-eval.yml`（`push`/`PR` 自动运行 `eval/reproduce.sh --mode portable`，`fetch-depth: 0` + 产物上传）；中英 README 新增 CI Badge 并确保全部 `git clone` 命令无占位符。
+  2. 3×20 等价隔离稳定性：`eval/eval_career_dogfood.py` 新增 `--order-seed`；新增 `eval/eval_stability_3x20.py` 与 `docs/stability-3x20-v1.1.md`（3 独立 OS 子进程 + 重建临时 ONNX 索引 + 冷 L1/L2 缓存 + 跨轮随机顺序 `seed=0/102/203`，共 240 次真实执行）。
+  3. 50 任务扩展与成本-质量曲线升级：`eval/benchmark_v1.json` 扩至 **50 任务**（v1.2.0，新增 `T45–T50`）；修复 `eval/eval_three_paths.py` 中两项根因缺陷（去除 `is_cache_delta` 质量免检漏洞，并以 `_compact_cached_brief()` 原子保对压缩替代按行截断消除 `F11_CITATION_MISMATCH`）；产出 `docs/eval-v1.1-50tasks.md`、`docs/tokens-vs-success-v1.1-50tasks.md`、`docs/tokens-vs-success-scatter-v1.1-50tasks.svg`。
+- 为什么：实现外部 GitHub Actions 自动化验证、量化跨独立轮次的真实方差、并将基准与成本-质量曲线完整扩至 50 任务。
+- 依据（Ryzen 7 8745HS / 9.7 GB RAM / `concurrency=1` + GitHub Actions `ubuntu-latest`）：
+  - GitHub Actions CI（run `48973534060`）：`ubuntu-latest` 全绿通过，总耗时 **29 s**（`reproduce.sh --mode portable` **10.8 s**，49/49 单测 OK）。
+  - 3×20 等价隔离稳定性（240 次实跑）：4 路径跨轮翻转均 **`0/20`**；`cached_routing` 成功率 **`100.00%` (`s²=0.0000`)**、Tokens **`1,855.1` (`s²=0.0000`, `-49.1%`)**、P95 **`29.0 ± 1.76 ms` (`s²=3.10`, CV `6.07%`)**；`small_only` 三轮均确定性复现 `C19` `F7_EMPTY_RETRIEVAL`（`95.00%`, `s²=0`）。
+  - 50 任务全量基准（`docs/eval-v1.1-50tasks.md`）：**`48/50 (96.0%)`**、序列合规 `50/50`、Live 引用 **`1,855/1,855 (100.0%)`**、热态 P50/P95 `1,294.7 / 1,774.4 ms`。
+  - 50 任务成本-质量曲线（200 次实跑，统一严格评审）：`single_heavy` `84.0%` (`42/50`, 质量 `95.3`, `10,670` tok) → `small_first_routing` `84.0%` (`94.6`, `5,630` tok `-47.2%`) → `cached_routing` **`84.0%` (`94.5`, `4,068` tok `-61.9%`, P50 `1,406.8 -> 43.8 ms` 提速 32.1×, Live 引用 `100.0%`)**；`small_only` `62.0%` (`90.5`, `1,906` tok)。
+- 影响面：CI 工作流、评测框架与公开文档；`career` 仓零改动；49/49 单测及 `portable` 模式全绿无回归。
+- 正文标记：本条为 `DEVLOG.md` AGY 块 1 对，同步追加 `维护日志.md` 1 对；推送 `main` 并打标注标签 `v1.1` 推至远端。
+- 待办 / 风险：GitHub Actions 提示 Node 20 action deprecation warning（runner 已自动切 Node 24，后续可升级 actions 版本消除告警）；若需字面 2 小时间隔实跑，直接执行 `eval_stability_3x20.py --cooldown-sec 7200`。
+<!--/@AGY-->

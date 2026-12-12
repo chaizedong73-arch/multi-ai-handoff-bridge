@@ -24,6 +24,7 @@ import datetime as dt
 import html
 import json
 import os
+import random
 import re
 import sys
 import tempfile
@@ -462,11 +463,17 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--jd-dir", default=str(DEFAULT_CAREER_JD_DIR))
     ap.add_argument("--run-dir", required=True)
+    ap.add_argument("--order-seed", type=int, default=0, help="0=canonical order; >0 deterministic task permutation for cross-round isolation")
     args = ap.parse_args()
 
     jd_dir = Path(args.jd_dir)
     if not jd_dir.is_dir():
         raise SystemExit(f"career JD dir not found: {jd_dir}")
+
+    tasks = list(CAREER_20_TASKS)
+    if args.order_seed:
+        rng = random.Random(args.order_seed)
+        rng.shuffle(tasks)
 
     run_dir = Path(args.run_dir).resolve()
     run_dir.mkdir(parents=True, exist_ok=True)
@@ -481,7 +488,7 @@ def main() -> int:
         corpus_file = tpath / "career-82jd-corpus.jsonl"
         jd_map, file_lines = load_career_jds_to_corpus(jd_dir, corpus_file)
         imp = store.import_corpus(str(corpus_file), reset=True)
-        print(f"[career-dogfood] indexed {len(jd_map)} real JDs -> {imp['collectionCount']} blocks ({imp['embeddingProvider']})", flush=True)
+        print(f"[career-dogfood] indexed {len(jd_map)} real JDs -> {imp['collectionCount']} blocks ({imp['embeddingProvider']}) order_seed={args.order_seed}", flush=True)
 
         tok = tp.LocalTokenCounter()
         orig_search = store.hybrid_search
@@ -493,7 +500,7 @@ def main() -> int:
             print(f"=== CAREER DOGFOOD PATH: {pname} (20 real tasks) ===", flush=True)
             emb_cache: Dict[str, Any] = {}
             t_cache: Dict[str, Dict[str, Any]] = {}
-            for task in CAREER_20_TASKS:
+            for task in tasks:
                 rec = run_career_task(task, pname, tok, jd_map, file_lines, orig_search, orig_embed, emb_cache, t_cache)
                 all_recs.append(rec)
                 st_s = "PASS" if rec["passed"] else f"FAIL({rec['primary_failure']})"
@@ -541,6 +548,8 @@ def main() -> int:
             "date": dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
             "git_sha": rb.git_head_sha(),
             "concurrency": 1,
+            "order_seed": args.order_seed,
+            "task_order": [t["id"] for t in tasks],
             "tokenizer": tok.mode,
             "jd_count": len(jd_map),
             "corpus_blocks": imp["collectionCount"],

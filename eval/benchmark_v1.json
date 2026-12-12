@@ -1,6 +1,6 @@
 {
-  "version": "1.1.0",
-  "description": "Project C Agent Reliability & Evaluation Benchmark v1.1 (44 real-grounded tasks across 5 families, covering tool error / malformed JSON / context overflow / timeout / empty retrieval / injection / recovery)",
+  "version": "1.2.0",
+  "description": "Project C Agent Reliability & Evaluation Benchmark v1.2 (50 real-grounded tasks across 5 families, covering tool error / malformed JSON / context overflow / timeout / empty retrieval / injection / recovery)",
   "tasks": [
     {
       "id": "T01",
@@ -727,6 +727,108 @@
       "expect": {
         "max_output_bytes": 65536,
         "expect_zero_tmp_leftover": true
+      }
+    },
+    {
+      "id": "T45",
+      "family": "handoff_brief",
+      "title": "qoder->workbuddy ONNX int8 memory light backend",
+      "params": {
+        "src": "qoder",
+        "dst": "workbuddy",
+        "topic": "ONNX int8 light numpy 内存 向量检索",
+        "intent": "接手 light 零 PyTorch 后端与 ONNX 内存优化结论"
+      },
+      "expect": {
+        "min_citations": 1,
+        "min_citation_accuracy": 0.9,
+        "min_citation_coverage": 0.8,
+        "max_cross_pollution": 0
+      }
+    },
+    {
+      "id": "T46",
+      "family": "handoff_brief",
+      "title": "workbuddy->zcode events_to_corpus incremental watermark catchup",
+      "params": {
+        "src": "workbuddy",
+        "dst": "zcode",
+        "topic": "events_to_corpus 水位线 增量 懒补 importer",
+        "intent": "继续完善增量懒补水位线与事件归一化管线"
+      },
+      "expect": {
+        "min_citations": 1,
+        "min_citation_accuracy": 0.9,
+        "min_citation_coverage": 0.8,
+        "max_cross_pollution": 0
+      }
+    },
+    {
+      "id": "T47",
+      "family": "handoff_brief",
+      "title": "deepseek->codex FastAPI console Bearer loopback security",
+      "params": {
+        "src": "deepseek",
+        "dst": "codex",
+        "topic": "FastAPI 控制台 Bearer 鉴权 loopback 安全",
+        "intent": "核对本地控制台鉴权与防 DNS rebinding 安全契约"
+      },
+      "expect": {
+        "min_citations": 1,
+        "min_citation_accuracy": 0.9,
+        "min_citation_coverage": 0.8,
+        "max_cross_pollution": 0
+      }
+    },
+    {
+      "id": "T48",
+      "family": "handoff_brief",
+      "title": "zcode->codex MCP stdio timeout PGID registry",
+      "params": {
+        "src": "zcode",
+        "dst": "codex",
+        "topic": "MCP stdio handoff-bridge 超时 进程组 registry",
+        "intent": "复核 MCP 轻壳超时进程组回收与调用台账机制"
+      },
+      "expect": {
+        "min_citations": 1,
+        "min_citation_accuracy": 0.9,
+        "min_citation_coverage": 0.8,
+        "max_cross_pollution": 0
+      }
+    },
+    {
+      "id": "T49",
+      "family": "git_grounding",
+      "title": "git+session v0.8.0-eval 14-class recovery & 3-path scatter",
+      "params": {
+        "src": "workbuddy",
+        "dst": "codex",
+        "topic": "v0.8.0-eval 14-class recovery three-path scatter reproduce",
+        "intent": "核对 v0.8.0-eval 14 类恢复矩阵与三路径散点提交证据",
+        "repo_dirs": ["$REPO_ROOT"]
+      },
+      "expect": {
+        "min_repo_items": 1,
+        "min_citation_accuracy": 0.9,
+        "max_cross_pollution": 0
+      }
+    },
+    {
+      "id": "T50",
+      "family": "git_grounding",
+      "title": "git+session cleanroom winToWsl & career dogfood v1.0",
+      "params": {
+        "src": "qoder",
+        "dst": "workbuddy",
+        "topic": "cleanroom winToWsl career dogfood v1.0 reproduce",
+        "intent": "核对 v1.0 干净环境复现修复与 career 20 任务 dogfood 提交",
+        "repo_dirs": ["$REPO_ROOT"]
+      },
+      "expect": {
+        "min_repo_items": 1,
+        "min_citation_accuracy": 0.9,
+        "max_cross_pollution": 0
       }
     }
   ]

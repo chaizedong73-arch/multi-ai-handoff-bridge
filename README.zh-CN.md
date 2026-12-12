@@ -10,6 +10,7 @@
   <img src="https://img.shields.io/badge/LLM_%E8%B0%83%E7%94%A8-0_(%E5%85%A8%E6%9C%AC%E5%9C%B0)-10b981?style=flat-square" alt="零 LLM 调用" />
   <img src="https://img.shields.io/badge/%E5%B3%B0%E5%80%BC%E5%86%85%E5%AD%98-~0.5_GB-6366f1?style=flat-square" alt="峰值内存约 0.5 GB" />
   <img src="https://img.shields.io/badge/%E6%B5%8B%E8%AF%95-49%2F49-10b981?style=flat-square" alt="49/49 测试通过" />
+  <a href="https://github.com/chaizedong73-arch/multi-ai-handoff-bridge/actions/workflows/portable-eval.yml"><img src="https://github.com/chaizedong73-arch/multi-ai-handoff-bridge/actions/workflows/portable-eval.yml/badge.svg" alt="Portable Eval CI" /></a>
 </p>
 
 > 把 A agent 干过的事，送到 B agent 手里——**跨产品、全本地、零额度、不上传任何数据**。
@@ -24,36 +25,37 @@
 
 ---
 
-## 可靠性与评测工程交付（`v1.0`，2026-12-12）
+## 可靠性与评测工程交付（`v1.1`，2026-12-12）
 
-在两套真实本机负载上完成端到端实测——(A) 跨 Agent 生产语料（`3,963` 索引块 / `58,559` 行原始 `events.jsonl` + 真实 Git + MCP stdio）与 (B) `career` 82 条实采 JD 流水线 Dogfood（`246` ONNX 索引块，严格只读）——并在**全空 `HOME` + 原生 WSL 干净克隆环境**中完成从零复现验证（**22.4 s**，exit 0）：
+在两套真实本机负载上完成端到端实测——(A) 跨 Agent 生产语料（`3,963` 索引块 / `58,559` 行原始 `events.jsonl` + 真实 Git + MCP stdio）与 (B) `career` 82 条实采 JD 流水线 Dogfood（`246` ONNX 索引块，严格只读）——并已接入 **GitHub Actions CI**（`push`/`PR` 自动运行 `eval/reproduce.sh --mode portable`，`ubuntu-latest` 实跑 **29 s** / 复现 **10.8 s** 全绿）与**全空 `HOME` 干净克隆验证**（**22.4 s**，exit 0）：
 
-- **单测与契约**：**49/49 全绿**（`test_v076.py` 19 + `test_security.py` 22 + `eval/test_eval_harness.py` 5 + `eval/test_spike_10x3.py` 3），已验证兼容 Windows 挂载盘与原生 WSL 干净克隆。
-- **44 任务基准对照（Before `24392c6` → 加固后 `v1.0`）**：
-  - **任务成功率**：**`77.3%`（`34/44`）→ `95.5%`（`42/44`，`+18.2%`）**；轨迹序列合规率 **`100.0%`（`44/44`）**。
-  - **引用准确率（Live）**：**`99.5%`（`1,513/1,521`）→ `100.0%`（`1,623/1,623`，0 悬空 / 0 错配）**。
-  - **Dispatch 失败恢复率**：**`35.7%`（`5/14`）→ `71.4%`（`10/14`，2.0×）**。
-  - **热态延迟（`concurrency=1`，`N=36`）**：P50 **`2,288.2 → 1,032.5 ms`**，P95 **`3,430.9 → 1,744.7 ms`**，max **`21,110.1 → 1,913.0 ms`**（`-11.0×`）。
+- **单测与契约**：**49/49 全绿**（`test_v076.py` 19 + `test_security.py` 22 + `eval/test_eval_harness.py` 5 + `eval/test_spike_10x3.py` 3），已验证兼容 Windows 挂载盘、原生 WSL 干净克隆与 GitHub Actions `ubuntu-latest`。
+- **50 任务可靠性基准（`eval/benchmark_v1.json` v1.2.0；Before 44 任务 `24392c6` → 加固后 50 任务 `v1.1`）**：
+  - **任务成功率**：**`77.3%`（`34/44`）→ `96.0%`（`48/50`）**；轨迹序列合规率 **`100.0%`（`50/50`）**。
+  - **引用准确率（Live）**：**`99.5%`（`1,513/1,521`）→ `100.0%`（`1,855/1,855`，0 悬空 / 0 错配）**。
+  - **Dispatch 失败恢复率**：**`35.7%`（`5/14`）→ `71.4%`（`10/14`，2.0×）**（诚实保留 2 例 `F13_RECOVERY_FAILED`：`T23`、`T24`）。
+  - **热态延迟（`concurrency=1`，`N=42`）**：P50 **`1,294.7 ms`**，P95 **`1,774.4 ms`**（冷启动 `[2,872.9, 4,320.0, 4,452.0] ms`）。
+  - 完整 50 任务报告：**[docs/eval-v1.1-50tasks.md](docs/eval-v1.1-50tasks.md)**。
 - **14 类故障注入恢复率表（`F1`–`F14`，分母 = `42` 次注入失败）**：
   - **主动恢复率**：**`78.6%`（`33/42`）** · **安全受控率（恢复 + Fail-Closed）**：**`90.5%`（`38/42`）** · **未捕获崩溃**：**`0/42`（`0.0%`）** · **P50/P95**：`1,118.9 / 2,160.2 ms`。
   - **诚实保留 4 项真实短板**：`R30`（`F10` 越界整数行号）、`R31`（`F11` 伪造正文错配）、`R34`（`F12` 剥离半数出处字段）、`R39`（`F13` 语料未覆盖复合词）。
   - 完整表与一页失败分布图：**[docs/recovery-14class-v0.8.0.md](docs/recovery-14class-v0.8.0.md)** · **[docs/failure-distribution-v0.8.0.svg](docs/failure-distribution-v0.8.0.svg)**。
-- **三路径 `tokens-per-task vs 成功率` 散点（30 次真实交接调用 × 4 路径 = 120 次，本机真实 `tokenizer.json` 计量）**：
-  - `single_heavy`：**`96.7%`（`29/30`）**，均值 **`10,862` tok/任务**，P50 `1,348.3 ms`
-  - `small_first_routing`：**`96.7%`（`29/30`）**，均值 **`4,164` tok/任务（省 `61.7%`）**，P50 `110.7 ms`（**提速 12.2×**），升级率 `40%`
-  - `cached_routing`：**`96.7%`（`29/30`）**，均值 **`3,853` tok/任务（省 `64.5%`）**，P50 `59.8 ms`（**提速 22.5×**），Brief/Embed 缓存命中 `33% / 32%`
-  - `small_only`（纯轻参照）：`70.0%`（`21/30`），`2,005` tok/任务（省 `81.5%`），P50 `66.0 ms`（9 次 `F7_EMPTY_RETRIEVAL` 失败）
-  - 报告与散点图：**[docs/tokens-vs-success-v0.8.0.md](docs/tokens-vs-success-v0.8.0.md)** · **[docs/tokens-vs-success-scatter-v0.8.0.svg](docs/tokens-vs-success-scatter-v0.8.0.svg)**。
-- **真实负载 Dogfood — `career` 82 条 JD 流水线（20 个真实任务 × 4 路径 = 80 次执行，严格只读）**：
-  - `single_heavy`：**`100.0%`（`20/20`）**，均值 **`3,647` tok/任务**，P50/P95 **`68.0 / 104.5 ms`**，Live 引用 **`100.0%`**
-  - `small_first_routing`：**`100.0%`（`20/20`）**，均值 **`1,858` tok/任务（省 `49.0%`）**，P50/P95 **`20.2 / 74.9 ms`**，升级率 **`15%`**（`C17/C18/C19`）
-  - `cached_routing`：**`100.0%`（`20/20`）**，均值 **`1,855` tok/任务（省 `49.1%`）**，P50/P95 **`16.9 / 47.5 ms`**（P95 提速 **2.2×**）
-  - `small_only`（无升级参照）：`95.0%`（`19/20`），`1,462` tok/任务（省 `59.9%`），P50/P95 `14.9 / 19.1 ms`，暴露 **1 次真实 `F7_EMPTY_RETRIEVAL`**（`C19` 联合质检漏 `J60`，路由升级后恢复）
-  - 完整 Dogfood 报告：**[docs/career-dogfood-v1.0.md](docs/career-dogfood-v1.0.md)**。
+- **50 任务成本-质量曲线（50 个真实交接任务 × 4 路径 = 200 次执行，本机真实 `tokenizer.json`，统一严格评审 + 原子保对缓存压缩）**：
+  - `single_heavy`：**`84.0%`（`42/50`）**，质量分 **`95.3`**，均值 **`10,670` tok/任务**，P50/P95 `1,406.8 / 1,841.3 ms`，Live 引用 `100.0%`
+  - `small_first_routing`：**`84.0%`（`42/50`）**，质量分 **`94.6`**，均值 **`5,630` tok/任务（省 `47.2%`）**，P50/P95 `1,125.1 / 1,797.6 ms`，升级率 `54%`，Live 引用 `100.0%`
+  - `cached_routing`：**`84.0%`（`42/50`）**，质量分 **`94.5`**，均值 **`4,068` tok/任务（省 `61.9%`）**，P50/P95 **`43.8 / 1,553.5 ms`**（P50 **提速 32.1×**），Brief/Embed 缓存命中 `48% / 34%`，Live 引用 `100.0%`
+  - `small_only`（纯轻参照）：`62.0%`（`31/50`），质量分 `90.5`，`1,906` tok/任务（省 `82.1%`），P50/P95 `49.9 / 275.9 ms`
+  - 50 任务报告与曲线图：**[docs/tokens-vs-success-v1.1-50tasks.md](docs/tokens-vs-success-v1.1-50tasks.md)** · **[docs/tokens-vs-success-scatter-v1.1-50tasks.svg](docs/tokens-vs-success-scatter-v1.1-50tasks.svg)** *（v0.8.0 30 任务历史版保留于 `docs/tokens-vs-success-v0.8.0.md`）*。
+- **3 轮 × 20 任务等价隔离稳定性与方差（`career` 82-JD Dogfood，3 个独立 OS 子进程 + 重建临时 ONNX 索引 + 冷缓存 + 跨轮随机顺序 = 240 次实跑）**：
+  - `cached_routing`：成功率 **`100.00% ± 0.00%`（`s²=0.0000`）**，Tokens **`1,855.1 ± 0.00`（`s²=0.0000`，省 `49.1%`）**，P95 **`29.0 ± 1.76 ms`（`s²=3.10`，CV `6.07%`）**，跨轮翻转 **`0/20`**
+  - `single_heavy`：成功率 `100.00%`（`s²=0`），Tokens `3,646.8`（`s²=0`），P95 `38.5 ± 1.95 ms`（`s²=3.81`，CV `5.07%`），翻转 `0/20`
+  - `small_first_routing`：成功率 `100.00%`（`s²=0`），Tokens `1,858.5`（`s²=0`），P95 `39.9 ± 3.13 ms`（`s²=9.82`，CV `7.85%`），翻转 `0/20`
+  - `small_only`：成功率 `95.00%`（`s²=0`，三轮确定性复现 `C19` `F7_EMPTY_RETRIEVAL`），Tokens `1,461.5`（`s²=0`），P95 `11.5 ± 1.77 ms`（`s²=3.13`），翻转 `0/20`
+  - 完整稳定性与 Dogfood 报告：**[docs/stability-3x20-v1.1.md](docs/stability-3x20-v1.1.md)** · **[docs/career-dogfood-v1.0.md](docs/career-dogfood-v1.0.md)**。
 - **性能三元组（硬件 / 并发 / 输入长度分布）**：
   - **硬件**：`AMD Ryzen 7 8745HS`（12 逻辑核）、`9.7 GB RAM`、纯 CPU ONNX `light` 后端（`ORT 1.32.0`, `intra=1, inter=1`）、`WSL2 Linux 6.18.58.1`、`Python 3.14.4`、`Node v24.15.0`。
-  - **并发**：`concurrency = 1`（顺序单 worker；冷/热启动分开统计）。
-  - **输入长度分布**：44 任务字符 `min=2 / P50=58.0 / P95=207.5 / max=44,801`；14 类注入字符 `min=14 / P50=40.0 / P95=43,897 / max=1,048,640`；三路径 30 次调用字符 `min=22 / P50=44.0 / P95=71.0 / max=78`；`career` 20 任务字符 `min=28 / P50=36.0 / P95=43.1 / max=45`（`82` JD / `246` 块）。
+  - **并发**：`concurrency = 1`（顺序单 worker；冷/热启动分开统计；3×20 每轮独立子进程隔离）。
+  - **输入长度分布**：50 任务基准字符 `min=2 / P50=64.0 / P95=196.3 / max=44,801`；50 任务成本-质量字符 `min=22 / P50=52.0 / P95=74.8 / max=91`；14 类注入字符 `min=14 / P50=40.0 / P95=43,897 / max=1,048,640`；`career` 3×20 字符 `min=28 / P50=44.0 / P95=57.3 / max=63`（`82` JD / `246` 块）。
 
 ### 干净环境一键复现（环境 + 命令 + 数据 + 预期输出）
 
@@ -63,19 +65,19 @@
 
 ```bash
 # 1) 克隆并安装 Python 依赖（若已有环境可跳过）
-git clone --branch v1.0 https://github.com/chaizedong73-arch/multi-ai-handoff-bridge.git
+git clone --branch v1.1 https://github.com/chaizedong73-arch/multi-ai-handoff-bridge.git
 cd multi-ai-handoff-bridge
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
-# 2) 一键便携复现（Linux / WSL，零私有数据）
+# 2) 一键便携复现（Linux / WSL / GitHub Actions CI，零私有数据）
 HB_VENV_PY="$PWD/.venv/bin/python" bash eval/reproduce.sh --mode portable
 
 # Windows PowerShell 封装入口（自动调用 WSL）
 powershell -NoProfile -ExecutionPolicy Bypass -File eval/reproduce.ps1 -Mode portable
 
-# 可选：本机真实语料模式 / career 82-JD 真实负载模式
+# 可选：本机 50 任务真实语料 / 3×20 等价隔离稳定性 / career 82-JD Dogfood
 bash eval/reproduce.sh --mode local
-python eval/eval_career_dogfood.py --jd-dir /path/to/career/jobs/jd-analysis --run-dir eval/runs/career-repro
+python eval/eval_stability_3x20.py --jd-dir /path/to/career/jobs/jd-analysis --run-dir eval/runs/stability-repro --cooldown-sec 10
 ```
 
 **预期输出（`--mode portable`，空 `HOME` 纯 `hash` 兜底，约 22 s）**：

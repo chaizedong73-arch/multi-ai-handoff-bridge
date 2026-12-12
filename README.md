@@ -10,6 +10,7 @@
   <img src="https://img.shields.io/badge/LLM_Calls-0_(All--Local)-10b981?style=flat-square" alt="Zero LLM Calls" />
   <img src="https://img.shields.io/badge/Peak_RAM-~0.5_GB-6366f1?style=flat-square" alt="Peak RAM ~0.5 GB" />
   <img src="https://img.shields.io/badge/Tests-49%2F49-10b981?style=flat-square" alt="49/49 tests passing" />
+  <a href="https://github.com/chaizedong73-arch/multi-ai-handoff-bridge/actions/workflows/portable-eval.yml"><img src="https://github.com/chaizedong73-arch/multi-ai-handoff-bridge/actions/workflows/portable-eval.yml/badge.svg" alt="Portable Eval CI" /></a>
 </p>
 
 > Hand off what **Agent A** just did to **Agent B** — **cross-product, all-local, zero API cost, zero data upload**.
@@ -26,36 +27,37 @@ If you switch between multiple local AI coding agents (Codex CLI, WorkBuddy, Dee
 
 ---
 
-## Reliability & Evaluation Engineering (`v1.0`, 2026-12-12)
+## Reliability & Evaluation Engineering (`v1.1`, 2026-12-12)
 
-Evaluated end-to-end on TWO real local workloads — (A) personal multi-agent corpus (`3,963` blocks / `58,559` raw `events.jsonl` lines + real Git + MCP stdio) and (B) real `career` job-pipeline dogfood (`82` analyzed JDs / `246` ONNX-indexed blocks, strictly read-only) — plus **clean-room zero-to-one reproduction** verified in an empty `HOME` native WSL clone (**22.4 s**, exit 0):
+Evaluated end-to-end on TWO real local workloads — (A) personal multi-agent corpus (`3,963` blocks / `58,559` raw `events.jsonl` lines + real Git + MCP stdio) and (B) real `career` job-pipeline dogfood (`82` analyzed JDs / `246` ONNX-indexed blocks, strictly read-only) — plus **GitHub Actions CI** (`push`/`PR` running `eval/reproduce.sh --mode portable`, verified green on `ubuntu-latest` in **29 s** / **10.8 s** repro) and **clean-room zero-to-one reproduction** (**22.4 s**, exit 0):
 
-- **Unit & contract tests**: **49/49 passing** (`test_v076.py` 19 + `test_security.py` 22 + `eval/test_eval_harness.py` 5 + `eval/test_spike_10x3.py` 3), verified in both Windows-mounted and clean native WSL clones.
-- **44-Task Benchmark (Before `24392c6` → Hardened `v1.0`)**:
-  - **Task success rate**: **`77.3%` (`34/44`) → `95.5%` (`42/44`, `+18.2%`)**; trajectory sequence compliance **`100.0%` (`44/44`)**.
-  - **Live citation accuracy**: **`99.5%` (`1,513/1,521`) → `100.0%` (`1,623/1,623`, 0 ungrounded, 0 mismatch)**.
-  - **Dispatch failure recovery rate**: **`35.7%` (`5/14`) → `71.4%` (`10/14`, 2.0×)**.
-  - **Warm latency (`concurrency=1`, `N=36`)**: P50 **`2,288.2 → 1,032.5 ms`**, P95 **`3,430.9 → 1,744.7 ms`**, max **`21,110.1 → 1,913.0 ms`** (`-11.0×`).
+- **Unit & contract tests**: **49/49 passing** (`test_v076.py` 19 + `test_security.py` 22 + `eval/test_eval_harness.py` 5 + `eval/test_spike_10x3.py` 3), verified on Windows-mounted WSL, clean native WSL, and GitHub Actions `ubuntu-latest`.
+- **50-Task Reliability Benchmark (`eval/benchmark_v1.json` v1.2.0; Before 44-task `24392c6` → Hardened 50-task `v1.1`)**:
+  - **Task success rate**: **`77.3%` (`34/44`) → `96.0%` (`48/50`)**; trajectory sequence compliance **`100.0%` (`50/50`)**.
+  - **Live citation accuracy**: **`99.5%` (`1,513/1,521`) → `100.0%` (`1,855/1,855`, 0 ungrounded, 0 mismatch)**.
+  - **Dispatch failure recovery rate**: **`35.7%` (`5/14`) → `71.4%` (`10/14`, 2.0×)** (2 honest remaining `F13_RECOVERY_FAILED` cases: `T23`, `T24`).
+  - **Warm latency (`concurrency=1`, `N=42`)**: P50 **`1,294.7 ms`**, P95 **`1,774.4 ms`** (cold starts `[2,872.9, 4,320.0, 4,452.0] ms`).
+  - Full 50-Task Report: **[docs/eval-v1.1-50tasks.md](docs/eval-v1.1-50tasks.md)**.
 - **14-Class Fault Recovery Matrix (`F1`–`F14`, denominator = `42` injected failures)**:
   - **Active recovery rate**: **`78.6%` (`33/42`)** · **Safe containment (`recovered + fail-closed`)**: **`90.5%` (`38/42`)** · **Unhandled crashes**: **`0/42` (`0.0%`)** · **P50/P95**: `1,118.9 / 2,160.2 ms`.
   - **4 honest remaining gaps**: `R30` (`F10` out-of-bounds int line), `R31` (`F11` fabricated text mismatch), `R34` (`F12` 50% citation-stripped rows), `R39` (`F13` unseen compound query).
   - Report & One-Page SVG: **[docs/recovery-14class-v0.8.0.md](docs/recovery-14class-v0.8.0.md)** · **[docs/failure-distribution-v0.8.0.svg](docs/failure-distribution-v0.8.0.svg)**.
-- **3-Path `tokens-per-task vs success_rate` Scatter (30 real handoff calls × 4 paths = 120 runs, exact local `tokenizer.json`)**:
-  - `single_heavy`: **`96.7%` (`29/30`)**, **`10,862` tok/task**, P50 `1,348.3 ms`
-  - `small_first_routing`: **`96.7%` (`29/30`)**, **`4,164` tok/task (`-61.7%`)**, P50 `110.7 ms` (**12.2× faster**), escalation `40%`
-  - `cached_routing`: **`96.7%` (`29/30`)**, **`3,853` tok/task (`-64.5%`)**, P50 `59.8 ms` (**22.5× faster**), Brief/Embed cache hit `33% / 32%`
-  - `small_only` (ref): `70.0%` (`21/30`), `2,005` tok/task (`-81.5%`), P50 `66.0 ms` (9 `F7_EMPTY_RETRIEVAL` failures)
-  - Report & Scatter SVG: **[docs/tokens-vs-success-v0.8.0.md](docs/tokens-vs-success-v0.8.0.md)** · **[docs/tokens-vs-success-scatter-v0.8.0.svg](docs/tokens-vs-success-scatter-v0.8.0.svg)**.
-- **Real Workload Dogfood — `career` 82-JD Pipeline (20 real tasks × 4 paths = 80 runs, strictly read-only)**:
-  - `single_heavy`: **`100.0%` (`20/20`)**, **`3,647` tok/task**, P50/P95 **`68.0 / 104.5 ms`**, live citations **`100.0%`**
-  - `small_first_routing`: **`100.0%` (`20/20`)**, **`1,858` tok/task (`-49.0%`)**, P50/P95 **`20.2 / 74.9 ms`**, escalation **`15%`** (`C17/C18/C19`)
-  - `cached_routing`: **`100.0%` (`20/20`)**, **`1,855` tok/task (`-49.1%`)**, P50/P95 **`16.9 / 47.5 ms`** (P95 **2.2× faster**)
-  - `small_only` (no escalation): `95.0%` (`19/20`), `1,462` tok/task (`-59.9%`), P50/P95 `14.9 / 19.1 ms`, **1 real failure** (`C19` `F7_EMPTY_RETRIEVAL` missing `J60` in joint `J04+J60` data-quality check)
-  - Full Dogfood Report: **[docs/career-dogfood-v1.0.md](docs/career-dogfood-v1.0.md)**.
+- **50-Task Cost-Quality Curve (50 real handoff tasks × 4 paths = 200 runs, exact local `tokenizer.json`, strict uniform evaluator + atomic pair-preserving cache compactor)**:
+  - `single_heavy`: **`84.0%` (`42/50`)**, quality **`95.3`**, **`10,670` tok/task**, P50/P95 `1,406.8 / 1,841.3 ms`, live citations `100.0%`
+  - `small_first_routing`: **`84.0%` (`42/50`)**, quality **`94.6`**, **`5,630` tok/task (`-47.2%`)**, P50/P95 `1,125.1 / 1,797.6 ms`, escalation `54%`, live citations `100.0%`
+  - `cached_routing`: **`84.0%` (`42/50`)**, quality **`94.5`**, **`4,068` tok/task (`-61.9%`)**, P50/P95 **`43.8 / 1,553.5 ms`** (P50 **32.1× faster**), Brief/Embed cache hit `48% / 34%`, live citations `100.0%`
+  - `small_only` (ref): `62.0%` (`31/50`), quality `90.5`, `1,906` tok/task (`-82.1%`), P50/P95 `49.9 / 275.9 ms`
+  - Updated 50-Task Report & Curve SVG: **[docs/tokens-vs-success-v1.1-50tasks.md](docs/tokens-vs-success-v1.1-50tasks.md)** · **[docs/tokens-vs-success-scatter-v1.1-50tasks.svg](docs/tokens-vs-success-scatter-v1.1-50tasks.svg)** *(v0.8.0 30-call archive kept in `docs/tokens-vs-success-v0.8.0.md`)*.
+- **3-Round × 20-Task Isolated Stability & Variance (`career` 82-JD Dogfood, 3 independent OS subprocesses + rebuilt ONNX indices + cold caches + randomized task orders = 240 runs)**:
+  - `cached_routing`: Success **`100.00% ± 0.00%` (`s²=0.0000`)**, Tokens **`1,855.1 ± 0.00` (`s²=0.0000`, `-49.1%` vs heavy)**, P95 **`29.0 ± 1.76 ms` (`s²=3.10`, CV `6.07%`)**, cross-round flips **`0/20`**
+  - `single_heavy`: Success `100.00%` (`s²=0`), Tokens `3,646.8` (`s²=0`), P95 `38.5 ± 1.95 ms` (`s²=3.81`, CV `5.07%`), flips `0/20`
+  - `small_first_routing`: Success `100.00%` (`s²=0`), Tokens `1,858.5` (`s²=0`), P95 `39.9 ± 3.13 ms` (`s²=9.82`, CV `7.85%`), flips `0/20`
+  - `small_only`: Success `95.00%` (`s²=0`, deterministically reproduces `C19` `F7_EMPTY_RETRIEVAL` in all 3 rounds), Tokens `1,461.5` (`s²=0`), P95 `11.5 ± 1.77 ms` (`s²=3.13`), flips `0/20`
+  - Full Stability & Dogfood Reports: **[docs/stability-3x20-v1.1.md](docs/stability-3x20-v1.1.md)** · **[docs/career-dogfood-v1.0.md](docs/career-dogfood-v1.0.md)**.
 - **Measurement Triplet (Hardware / Concurrency / Input distribution)**:
   - **Hardware**: `AMD Ryzen 7 8745HS` (12 logical cores), `9.7 GB RAM`, CPU-only ONNX `light` backend (`ORT 1.32.0`, `intra=1, inter=1`), `WSL2 Linux 6.18.58.1`, `Python 3.14.4`, `Node v24.15.0`.
-  - **Concurrency**: `concurrency = 1` (sequential single-worker; cold vs warm separated).
-  - **Input length**: 44-task chars `min=2 / P50=58.0 / P95=207.5 / max=44,801`; 14-class chars `min=14 / P50=40.0 / P95=43,897 / max=1,048,640`; 3-path 30-call chars `min=22 / P50=44.0 / P95=71.0 / max=78`; `career` 20-task chars `min=28 / P50=36.0 / P95=43.1 / max=45` (`82` JDs / `246` blocks).
+  - **Concurrency**: `concurrency = 1` (sequential single-worker; cold vs warm separated; 3×20 stability isolates each round in a fresh OS subprocess).
+  - **Input length**: 50-task benchmark chars `min=2 / P50=64.0 / P95=196.3 / max=44,801`; 50-task cost-quality chars `min=22 / P50=52.0 / P95=74.8 / max=91`; 14-class chars `min=14 / P50=40.0 / P95=43,897 / max=1,048,640`; `career` 3×20 chars `min=28 / P50=44.0 / P95=57.3 / max=63` (`82` JDs / `246` blocks).
 
 ### One-Command Clean-Room Reproduction (Environment + Command + Data + Expected Output)
 
@@ -65,19 +67,19 @@ Evaluated end-to-end on TWO real local workloads — (A) personal multi-agent co
 
 ```bash
 # 1) Clone and install Python dependencies (skip if already installed)
-git clone --branch v1.0 https://github.com/chaizedong73-arch/multi-ai-handoff-bridge.git
+git clone --branch v1.1 https://github.com/chaizedong73-arch/multi-ai-handoff-bridge.git
 cd multi-ai-handoff-bridge
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
-# 2) One-command portable reproduction (Linux / WSL, zero private data)
+# 2) One-command portable reproduction (Linux / WSL / GitHub Actions CI, zero private data)
 HB_VENV_PY="$PWD/.venv/bin/python" bash eval/reproduce.sh --mode portable
 
 # Windows PowerShell wrapper (calls WSL)
 powershell -NoProfile -ExecutionPolicy Bypass -File eval/reproduce.ps1 -Mode portable
 
-# Optional: Real local corpus mode / career 82-JD dogfood mode
+# Optional: Real local 50-task corpus / 3x20 isolated stability / career 82-JD dogfood
 bash eval/reproduce.sh --mode local
-python eval/eval_career_dogfood.py --jd-dir /path/to/career/jobs/jd-analysis --run-dir eval/runs/career-repro
+python eval/eval_stability_3x20.py --jd-dir /path/to/career/jobs/jd-analysis --run-dir eval/runs/stability-repro --cooldown-sec 10
 ```
 
 **Expected Output (`--mode portable`, clean empty `HOME`, `hash` fallback, ~22 s)**:

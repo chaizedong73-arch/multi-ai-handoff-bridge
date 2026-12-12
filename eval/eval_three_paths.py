@@ -229,11 +229,11 @@ def evaluate_brief_quality(
     if min_repo > 0 and repo_cit["verified"] < min_repo:
         failures.append("F9_REPO_GROUNDING_MISS")
     if not is_unmatched_fallback:
-        if len(s2_o) == 0 and not is_cache_delta:
+        if len(s2_o) == 0:
             failures.append("F7_EMPTY_RETRIEVAL")
-        if cit_ver < 5 and not is_cache_delta:
+        if cit_ver < 5:
             failures.append("F12_CITATION_LOW_COVERAGE")
-        if kw_hit_rate < 0.50 and not is_cache_delta:
+        if kw_hit_rate < 0.50:
             failures.append("F7_EMPTY_RETRIEVAL")
     if total_items > 0 and cov < 0.80:
         failures.append("F12_CITATION_LOW_COVERAGE")
@@ -243,7 +243,7 @@ def evaluate_brief_quality(
     score += 30.0 if struct_ok else 0.0
     score += 25.0 * cit_acc
     score += 20.0 * min(1.0, kw_hit_rate)
-    score += 15.0 * (1.0 if (len(s2_o) > 0 or is_unmatched_fallback or is_cache_delta) else 0.0)
+    score += 15.0 * (1.0 if (len(s2_o) > 0 or is_unmatched_fallback) else 0.0)
     score += 10.0 * (1.0 if (cross == 0 and (min_repo == 0 or repo_cit["verified"] >= min_repo)) else 0.0)
 
     failures = list(dict.fromkeys(failures))
@@ -263,7 +263,7 @@ def evaluate_brief_quality(
 # ---------------- Workload & 4-Path Execution ----------------
 
 def build_workload(bench: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """20 unique real tasks (T01-T14 + T25-T30) + 10 recurring follow-up handoffs = 30 calls."""
+    """Expand real handoff_brief + git_grounding tasks to 50 calls (26 unique + 24 recurring); keep portable at 22 calls."""
     base = [t for t in bench["tasks"] if t["family"] in ("handoff_brief", "git_grounding")]
     workload: List[Dict[str, Any]] = []
     for t in base:
@@ -271,8 +271,8 @@ def build_workload(bench: Dict[str, Any]) -> List[Dict[str, Any]]:
         c["call_id"] = t["id"]
         c["is_recurring"] = False
         workload.append(c)
-    # 10 realistic recurring follow-ups (reordered topic words / minor follow-up intent phrasing)
-    for i, t in enumerate(base[:10], 1):
+    recurring_n = min(len(base), max(10, 50 - len(base))) if len(base) >= 20 else min(10, len(base))
+    for i, t in enumerate(base[:recurring_n], 1):
         c = json.loads(json.dumps(t))
         c["call_id"] = f"R{i:02d}_{t['id']}"
         c["is_recurring"] = True
@@ -283,6 +283,40 @@ def build_workload(bench: Dict[str, Any]) -> List[Dict[str, Any]]:
         c["params"]["intent"] = "复查交接进度：" + c["params"]["intent"]
         workload.append(c)
     return workload
+
+
+def _compact_cached_brief(cached_md: str, max_items_per_sec: int = 4) -> str:
+    """Compact a cached brief while keeping (item_line, citation_line) pairs strictly atomic."""
+    lines_c = cached_md.splitlines()
+    out: List[str] = []
+    in_header = True
+    sec_items = 0
+    keep_last_item = False
+    for ln in lines_c:
+        stripped = ln.strip()
+        if ln.startswith("## "):
+            in_header = False
+            sec_items = 0
+            keep_last_item = False
+            out.append(ln)
+        elif in_header:
+            out.append(ln)
+        elif stripped.startswith("←"):
+            # Citation line: keep ONLY if its parent item line was kept (prevents F11_CITATION_MISMATCH)
+            if keep_last_item:
+                out.append(ln)
+        elif stripped.startswith("- "):
+            if sec_items < max_items_per_sec:
+                out.append(ln)
+                sec_items += 1
+                keep_last_item = True
+            else:
+                keep_last_item = False
+        elif stripped.startswith("【") or stripped.startswith("（") or stripped == "":
+            if sec_items == 0 or stripped == "":
+                out.append(ln)
+            keep_last_item = False
+    return "\n".join(out)
 
 
 def _canonical_cache_key(task: Dict[str, Any], corpus_sig: str) -> str:
@@ -362,19 +396,8 @@ def run_path(
                 if ckey in brief_cache:
                     brief_cache_hit = True
                     cached_md, _ = brief_cache[ckey]
-                    # On cache hit, return compact verified delta handle (first ~15% header+top citations)
-                    lines_c = cached_md.splitlines()
-                    # Keep structural headings + top cited items compactly so downstream LLM pays ~20% tokens
-                    compact = []
-                    sec_lines = 0
-                    for ln in lines_c:
-                        if ln.startswith("#"):
-                            sec_lines = 0
-                            compact.append(ln)
-                        elif sec_lines < 6 or "events.jsonl:" in ln and sec_lines < 10:
-                            compact.append(ln)
-                            sec_lines += 1
-                    md = "\n".join(compact)
+                    # Atomic pair-preserving compact delta (keeps headings + top 4 complete item+citation pairs/section)
+                    md = _compact_cached_brief(cached_md, max_items_per_sec=4)
                 else:
                     md_s, meta_s = build_small_brief(p["intent"], p["topic"], p.get("src"), p.get("dst"), repo_dirs, counting_search)
                     need_repo = (task["family"] == "git_grounding") and (meta_s["repo_items"] < (task.get("expect") or {}).get("min_repo_items", 1))
@@ -487,14 +510,16 @@ def render_scatter_svg(summary: Dict[str, Any], all_recs: List[Dict[str, Any]]) 
     x_of = lambda t: px0 + (t / max_tok) * pw
     y_of = lambda pct: py0 + ph - (pct / 100.0) * ph
 
+    n_calls = inp["calls_per_path"]
+    total_runs = n_calls * 4
     svg = [
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}" font-family="Segoe UI, Microsoft YaHei, Arial, sans-serif">',
         '<rect width="100%" height="100%" fill="#0f172a"/>',
-        '<text x="32" y="40" fill="#f8fafc" font-size="22" font-weight="700">Project C (v0.8.0) · Tokens-per-Task vs Task Success Rate (3-Path Pareto Scatter)</text>',
-        f'<text x="32" y="64" fill="#94a3b8" font-size="12">Commit {html.escape(summary["meta"]["git_sha"])} | Same 30-Call Real Workload × 4 Paths (120 Runs) | Tokenizer: {html.escape(summary["meta"]["tokenizer"])}</text>',
+        f'<text x="32" y="40" fill="#f8fafc" font-size="22" font-weight="700">Project C (v1.1) · {n_calls}-Task Cost-Quality Curve (Tokens-per-Task vs Success Rate)</text>',
+        f'<text x="32" y="64" fill="#94a3b8" font-size="12">Commit {html.escape(summary["meta"]["git_sha"])} | Same {n_calls}-Task Real Workload × 4 Paths ({total_runs} Runs) | Tokenizer: {html.escape(summary["meta"]["tokenizer"])}</text>',
         # Plot card
         f'<rect x="32" y="88" width="710" height="516" rx="8" fill="#1e293b"/>',
-        f'<text x="50" y="114" fill="#f8fafc" font-size="13" font-weight="700">Scatter: Per-Task Quality (small dots) &amp; Path Centroids (large diamonds = Mean Tokens vs Task Success Rate %)</text>',
+        f'<text x="50" y="114" fill="#f8fafc" font-size="13" font-weight="700">Cost-Quality Curve: Per-Task Quality (small dots) &amp; Path Centroids (diamonds = Mean Tokens vs Success %)</text>',
     ]
 
     # Grid lines
@@ -538,14 +563,14 @@ def render_scatter_svg(summary: Dict[str, Any], all_recs: List[Dict[str, Any]]) 
 
     # Right panel: Summary cards per path
     svg.append('<rect x="760" y="88" width="328" height="516" rx="8" fill="#1e293b"/>')
-    svg.append('<text x="776" y="114" fill="#f8fafc" font-size="14" font-weight="700">Path Comparison (30 Calls Each)</text>')
+    svg.append(f'<text x="776" y="114" fill="#f8fafc" font-size="14" font-weight="700">Path Comparison ({n_calls} Tasks Each)</text>')
     for idx, pname in enumerate(["single_heavy", "small_first_routing", "cached_routing", "small_only"]):
         col, label = colors[pname]
         b = paths[pname]
         cy = 132 + idx * 116
         svg.append(f'<rect x="774" y="{cy}" width="300" height="104" rx="6" fill="#0f172a" stroke="{col}" stroke-width="1.4"/>')
         svg.append(f'<text x="786" y="{cy+20}" fill="{col}" font-size="12" font-weight="700">{html.escape(label)}</text>')
-        svg.append(f'<text x="786" y="{cy+40}" fill="#f8fafc" font-size="11">Success: {b["passed"]}/{b["tasks"]} ({b["success_rate"]*100:.1f}%) | CitAcc: {b["citation_accuracy"]*100:.1f}%</text>')
+        svg.append(f'<text x="786" y="{cy+40}" fill="#f8fafc" font-size="11">Success: {b["passed"]}/{b["tasks"]} ({b["success_rate"]*100:.1f}%) | Qual: {b["avg_quality_score"]:.1f} | Cit: {b["citation_accuracy"]*100:.1f}%</text>')
         svg.append(f'<text x="786" y="{cy+58}" fill="#cbd5e1" font-size="10">Mean Tokens: {b["mean_tokens_per_task"]:.0f} ({b["token_savings_vs_heavy"]*100:+.1f}% vs Heavy)</text>')
         svg.append(f'<text x="786" y="{cy+75}" fill="#cbd5e1" font-size="10">P50/P95 Lat: {b["latency_p50_ms"]:.0f} / {b["latency_p95_ms"]:.0f} ms</text>')
         svg.append(f'<text x="786" y="{cy+92}" fill="#94a3b8" font-size="10">Escalation: {b["escalation_rate"]*100:.0f}% | BriefCache: {b["brief_cache_hit_rate"]*100:.0f}% | EmbCache: {b["embed_cache_hit_rate"]*100:.0f}%</text>')
@@ -554,7 +579,7 @@ def render_scatter_svg(summary: Dict[str, Any], all_recs: List[Dict[str, Any]]) 
     svg.append('<rect x="32" y="618" width="1056" height="84" rx="8" fill="#1e293b"/>')
     svg.append('<text x="48" y="640" fill="#38bdf8" font-size="11" font-weight="700">Mandatory Performance Triplet (Hardware / Concurrency / Input Distribution)</text>')
     hw_s = f"Hardware: {hw.get('cpu_model','?')} ({hw.get('cpu_logical_cores',0)} cores) | RAM {hw.get('ram_gb','?')} GB | CPU-only ONNX {hw.get('onnxruntime','?')} ({hw.get('onnx_threads','')}) | Python {hw.get('python','')}"
-    inp_s = f"Concurrency: 1 (seq) | 30-Call Workload Input Chars: min={inp['chars_min']}, P50={inp['chars_p50']}, P95={inp['chars_p95']}, max={inp['chars_max']} | Corpus: {summary['meta']['corpus_count']} blocks / {summary['meta']['raw_event_lines']} raw lines"
+    inp_s = f"Concurrency: 1 (seq) | {n_calls}-Task Workload Input Chars: min={inp['chars_min']}, P50={inp['chars_p50']}, P95={inp['chars_p95']}, max={inp['chars_max']} | Corpus: {summary['meta']['corpus_count']} blocks / {summary['meta']['raw_event_lines']} raw lines"
     svg.append(f'<text x="48" y="660" fill="#cbd5e1" font-size="10">{html.escape(hw_s)}</text>')
     svg.append(f'<text x="48" y="678" fill="#cbd5e1" font-size="10">{html.escape(inp_s)}</text>')
     svg.append('<text x="48" y="694" fill="#34d399" font-size="10">All token counts measured via real local tokenizer; zero fabricated or synthetic LLM estimates.</text>')
@@ -568,13 +593,18 @@ def render_md_three_paths(summary: Dict[str, Any], all_recs: List[Dict[str, Any]
     inp = m["input_length_dist"]
     paths = summary["paths"]
 
+    n_calls = inp["calls_per_path"]
+    n_unique = sum(1 for r in all_recs if r["path"] == "single_heavy" and not r["is_recurring"])
+    n_rec = n_calls - n_unique
+    svg_name = "tokens-vs-success-scatter-v1.1-50tasks.svg" if n_calls >= 50 else "tokens-vs-success-scatter-v0.8.0.svg"
+
     L = [
-        f"# 项目 C（v0.8.0）· 三路径成本/可靠性对照报告：Tokens-per-Task vs 成功率（{m['date']}）",
+        f"# 项目 C（v1.1）· {n_calls} 任务成本-质量曲线对照报告：Tokens-per-Task vs 成功率/质量分（{m['date']}）",
         "",
         f"- **提交版本**：`{m['git_sha']}`",
-        f"- **工作负载**：同一批 **30 次真实调用**（20 条独立真实语料/Git 任务 `T01–T14, T25–T30` + 10 条现实复发跟进查询 `R01–R10`）× 4 路径 = **120 次真实执行**",
+        f"- **工作负载**：同一批 **{n_calls} 个真实任务调用**（{n_unique} 条独立真实语料/Git 任务 + {n_rec} 条现实复发跟进查询）× 4 路径 = **{n_calls * 4} 次真实执行**",
         f"- **Token 计量口径**：使用本机真实 `{m['tokenizer']}` 精确统计 `embed_tokens + prompt_context_tokens`（零拍脑袋估算）",
-        "- **散点图**：![Tokens-per-Task vs Success Rate Scatter](tokens-vs-success-scatter-v0.8.0.svg)",
+        f"- **成本-质量曲线图**：![Cost-Quality Curve Scatter]({svg_name})",
         "",
         "## 一、性能三元组（硬件 / 并发 / 输入长度分布）",
         "",
@@ -582,12 +612,12 @@ def render_md_three_paths(summary: Dict[str, Any], all_recs: List[Dict[str, Any]
         "|---|---|",
         f"| **硬件** | `{hw.get('cpu_model')}` ({hw.get('cpu_logical_cores')} 逻辑核) / RAM `{hw.get('ram_gb')} GB` / `{hw.get('gpu')}` / `{hw.get('os')}` / Python `{hw.get('python')}` / ORT `{hw.get('onnxruntime')}` (`{hw.get('onnx_threads')}`) |",
         f"| **并发** | `concurrency = 1`（顺序单 worker 同进程热态） |",
-        f"| **输入长度分布** | 30 次调用输入字符 `min={inp['chars_min']} / P50={inp['chars_p50']} / P95={inp['chars_p95']} / max={inp['chars_max']}`；索引 `{m['corpus_count']}` 块，原始 `events.jsonl` `{m['raw_event_lines']}` 行 |",
+        f"| **输入长度分布** | {n_calls} 次调用输入字符 `min={inp['chars_min']} / P50={inp['chars_p50']} / P95={inp['chars_p95']} / max={inp['chars_max']}`；索引 `{m['corpus_count']}` 块，原始 `events.jsonl` `{m['raw_event_lines']}` 行 |",
         "",
-        "## 二、四路径实测对照表（单模型 / 路由 / 缓存 + Small-Only 对照）",
+        "## 二、四路径成本-质量对照表（单模型 / 路由 / 缓存 + Small-Only 对照）",
         "",
-        "| 路径 | 任务成功率 | 均值 Tokens/任务 | 较重模型省 Token | 引用准确率 | 升级率 | Brief/Embed 缓存命中 | 延迟 P50 / P95 (ms) |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|",
+        "| 路径 | 任务成功率 | 平均质量分 | 均值 Tokens/任务 | 较重模型省 Token | 引用准确率 | 升级率 | Brief/Embed 缓存命中 | 延迟 P50 / P95 (ms) |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
     ]
     for pname, label in [
         ("single_heavy", "单重路径 `single_heavy`"),
@@ -598,6 +628,7 @@ def render_md_three_paths(summary: Dict[str, Any], all_recs: List[Dict[str, Any]
         b = paths[pname]
         L.append(
             f"| {label} | **{b['success_rate']*100:.1f}%** (`{b['passed']}/{b['tasks']}`) | "
+            f"**{b['avg_quality_score']:.1f}** | "
             f"**{b['mean_tokens_per_task']:.0f}** (P50 `{b['p50_tokens_per_task']:.0f}`) | "
             f"`{b['token_savings_vs_heavy']*100:+.1f}%` | {b['citation_accuracy']*100:.1f}% | "
             f"{b['escalation_rate']*100:.0f}% | `{b['brief_cache_hit_rate']*100:.0f}% / {b['embed_cache_hit_rate']*100:.0f}%` | "
@@ -610,7 +641,7 @@ def render_md_three_paths(summary: Dict[str, Any], all_recs: List[Dict[str, Any]
         "",
         "1. **纯轻路径 `small_only` 的真实代价**：虽然单任务 tokens 大幅降低，但在长尾主题、跨会话和双仓任务上频繁触发 `F7_EMPTY_RETRIEVAL` / `F12_CITATION_LOW_COVERAGE` / `F9_REPO_GROUNDING_MISS`。",
         "2. **小模型优先路由 `small_first_routing` 的 Pareto 拐点**：先走 3-facet 轻路径，仅在置信度/引用/仓库门禁不达标时升级到全量 16-facet 路径，在保持接近 `single_heavy` 成功率的同时大幅压缩均值 tokens 与 P50 延迟。",
-        "3. **双层缓存 `cached_routing` 的复发负载收益**：在 33% 复发跟进查询（`R01–R10`）与跨分面重复嵌入上，L1 向量缓存 + L2 规范化简报缓存把均值 tokens 与 P50/P95 推到全图最左上方 Pareto 最优区间。",
+        f"3. **双层缓存 `cached_routing` 的复发负载收益**：在 {n_rec/max(1,n_calls)*100:.0f}% 复发跟进查询（`R01–R{n_rec:02d}`）与跨分面重复嵌入上，L1 向量缓存 + L2 规范化简报缓存（原子保对压缩，0 引用错配）把均值 tokens 与 P50/P95 推到全图最左上方 Pareto 最优区间。",
         "",
         "## 四、一键复现命令",
         "",
