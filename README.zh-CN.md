@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/badge/MCP-stdio-0ea5e9?style=flat-square" alt="MCP stdio" />
   <img src="https://img.shields.io/badge/LLM_%E8%B0%83%E7%94%A8-0_(%E5%85%A8%E6%9C%AC%E5%9C%B0)-10b981?style=flat-square" alt="零 LLM 调用" />
   <img src="https://img.shields.io/badge/%E5%B3%B0%E5%80%BC%E5%86%85%E5%AD%98-~0.5_GB-6366f1?style=flat-square" alt="峰值内存约 0.5 GB" />
-  <img src="https://img.shields.io/badge/%E6%B5%8B%E8%AF%95-41%2F41-10b981?style=flat-square" alt="41/41 测试通过" />
+  <img src="https://img.shields.io/badge/%E6%B5%8B%E8%AF%95-46%2F46-10b981?style=flat-square" alt="46/46 测试通过" />
 </p>
 
 > 把 A agent 干过的事，送到 B agent 手里——**跨产品、全本地、零额度、不上传任何数据**。
@@ -24,18 +24,24 @@
 
 ---
 
-## 产品化状态（项目 C，2026-12-11）
+## 可靠性与评测基线（项目 C，2026-12-11）
 
-已在真实本机环境做过端到端审计，不是只跑合成样例：
+已在真实本机语料上落地 **44 任务轨迹级评测集**（`eval/benchmark_v1.json`）与 **14 类失败分类学**（`eval/FAILURE_TAXONOMY.md`），零业务代码改动跑出首轮真实基线：
 
-- **41/41 测试通过**（`test_v076.py` 19 项 + `test_security.py` 22 项）。
-- **真实本机索引**：3,963 个可检索块、8 类来源标签；内置采集器发现 **147 个会话**（近 14 天活跃 79 个）。
-- **真实 MCP 调用**：`initialize` → `tools/list` → `tools/call` 成功；在 3,963 块索引上冷启动 `get_handoff_brief` 耗时 **19,700 ms**、返回 27,743 bytes（单次样本，不是 P95）。
-- **诚实缺口**：目前只有 1 个 MCP 工具；多步编排、重排、引用校验、指标与一键安装尚未产品化。
+- **单测与契约**：**46/46 全绿**（`test_v076.py` 19 + `test_security.py` 22 + `eval/test_eval_harness.py` 5）。
+- **任务成功率**：**77.3%（`34 / 44`）**（`handoff_brief` 14/14、`dispatch` 4/10、`git_grounding` 5/6、`guardrail` 4/7、`mcp_stdio` 7/7）；轨迹序列合规率 **100.0%（`44 / 44`）**。
+- **引用准确率（Live）**：**99.5%（`1,513 / 1,521`）**，逐条直读 58,559 行原始 `events.jsonl`、`git show` 与仓库维护日志核验（悬空 `8`、错配 `0`）。
+- **失败恢复率（Dispatch）**：**35.7%（`5 / 14`）**——21 个正向子任务中 14 个首轮质检失败并触发换策略重捞，第 2 轮仅恢复 5 个。
+- **延迟实测（`concurrency=1`）**：同进程热态 **P50 = 2,288.2 ms / P95 = 3,430.9 ms**（`N=36`）；冷启动样本 `8,020.7 ms`（Python）、`13,769.0 ms`（MCP）、`31,769.0 ms`（MCP 32 KiB 溢出）。
+- **性能三元组（硬件 / 并发 / 输入长度分布）**：
+  - **硬件**：`AMD Ryzen 7 8745HS`（12 逻辑核）、`9.7 GB RAM`、纯 CPU ONNX `light` 后端（`ORT 1.32.0`, `intra=1, inter=1`）、`WSL2 Linux 6.18.58.1`、`Python 3.14.4`、`Node v24.15.0`。
+  - **并发**：`concurrency = 1`（顺序单 worker；冷/热启动分开统计）。
+  - **输入长度分布**：44 任务输入字符 `min=2 / P50=58.0 / P95=207.5 / max=44,801`（近似 token `min=1 / P50=20.0 / P95=27.7 / max=14,000`）；生产索引 `3,963` 块 / 原始事件 `58,559` 行。
+- **基线暴露的 4 类真实系统缺陷（10/44 失败）**：`F13_RECOVERY_FAILED` 恢复率偏低（6）、`F14_GUARDRAIL_BREACH` 提示注入逃逸出伪造章节（2）、`F10_CITATION_UNGROUNDED` 多仓日志引用未标仓名（1）、`F4_CONTEXT_OVERFLOW` 超长输入无预算致简报膨胀至 82.5 KiB（1）。
 
-里程碑与验收标准见 **[PRODUCT.md](PRODUCT.md)**；可复算的审计证据见 **[docs/audit-2026-12-11.md](docs/audit-2026-12-11.md)**。
+路线图：**[PRODUCT.md](PRODUCT.md)** · 失败分类学：**[eval/FAILURE_TAXONOMY.md](eval/FAILURE_TAXONOMY.md)** · 基线报告：**[docs/eval-baseline-2026-12-11.md](docs/eval-baseline-2026-12-11.md)** · M1 审计：**[docs/audit-2026-12-11.md](docs/audit-2026-12-11.md)**。
 
-> **基准说明**：下方 `95.9/100` 是 2026-12-04 的**历史合成样例**结果。`eval_brief.py` 需要配套合成事件语料，而仓库不包含该语料，因此本次审计**没有重跑**，也**不把它当作当前产品指标**。
+> **基准说明**：下方 `95.9/100` 是 2026-12-04 的**历史合成样例**结果，不作为当前可靠性指标。
 
 ---
 

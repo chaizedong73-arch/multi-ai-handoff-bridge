@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/badge/MCP-stdio-0ea5e9?style=flat-square" alt="MCP stdio" />
   <img src="https://img.shields.io/badge/LLM_Calls-0_(All--Local)-10b981?style=flat-square" alt="Zero LLM Calls" />
   <img src="https://img.shields.io/badge/Peak_RAM-~0.5_GB-6366f1?style=flat-square" alt="Peak RAM ~0.5 GB" />
-  <img src="https://img.shields.io/badge/Tests-41%2F41-10b981?style=flat-square" alt="41/41 tests passing" />
+  <img src="https://img.shields.io/badge/Tests-46%2F46-10b981?style=flat-square" alt="46/46 tests passing" />
 </p>
 
 > Hand off what **Agent A** just did to **Agent B** — **cross-product, all-local, zero API cost, zero data upload**.
@@ -26,18 +26,24 @@ If you switch between multiple local AI coding agents (Codex CLI, WorkBuddy, Dee
 
 ---
 
-## Productization Status (Project C, 2026-12-11)
+## Reliability & Evaluation Baseline (Project C, 2026-12-11)
 
-Audited end-to-end on a real local install, not a fixture-only demo:
+Audited end-to-end on a real local corpus with a **44-task trajectory-level benchmark** (`eval/benchmark_v1.json`) and **14-class failure taxonomy** (`eval/FAILURE_TAXONOMY.md`), zero production-code edits:
 
-- **41/41 tests pass** (`test_v076.py` 19 + `test_security.py` 22).
-- **Real local index**: 3,963 searchable blocks across 8 source labels; the built-in collectors discover **147** sessions (79 active in the last 14 days).
-- **Real MCP call**: `initialize` → `tools/list` → `tools/call` succeeded; a cold-start `get_handoff_brief` took **19,700 ms** and returned 27,743 bytes on the 3,963-block index (single sample, not a P95).
-- **Honest gap list**: only one MCP tool today; multi-step orchestration, reranking, citation verification, metrics and one-command install are not yet productized.
+- **Unit & contract tests**: **46/46 passing** (`test_v076.py` 19 + `test_security.py` 22 + `eval/test_eval_harness.py` 5).
+- **Task success rate**: **77.3% (`34 / 44`)** across 5 families (`handoff_brief` 14/14, `dispatch` 4/10, `git_grounding` 5/6, `guardrail` 4/7, `mcp_stdio` 7/7); trajectory sequence compliance **100.0% (`44 / 44`)**.
+- **Live citation accuracy**: **99.5% (`1,513 / 1,521`)** verified directly against 58,559 raw `events.jsonl` lines, `git show`, and repo log files (`8` ungrounded, `0` content mismatches).
+- **Failure recovery rate (dispatch)**: **35.7% (`5 / 14`)** — 14/21 subtasks failed round-1 quality gates and triggered strategy-switch requery; 5 recovered on round 2.
+- **Latency (`concurrency=1`)**: warm Python **P50 = 2,288.2 ms / P95 = 3,430.9 ms** (`N=36`); cold start samples `8,020.7 ms` (Python), `13,769.0 ms` (MCP), `31,769.0 ms` (MCP 32 KiB overflow).
+- **Measurement triplet (Hardware / Concurrency / Input distribution)**:
+  - **Hardware**: `AMD Ryzen 7 8745HS` (12 logical cores), `9.7 GB RAM`, CPU-only ONNX `light` backend (`ORT 1.32.0`, `intra=1, inter=1`), `WSL2 Linux 6.18.58.1`, `Python 3.14.4`, `Node v24.15.0`.
+  - **Concurrency**: `concurrency = 1` (sequential single-worker; cold vs warm reported separately).
+  - **Input length**: 44 task inputs `min=2 / P50=58.0 / P95=207.5 / max=44,801 chars` (`est. tokens min=1 / P50=20.0 / P95=27.7 / max=14,000`); `3,963` indexed blocks / `58,559` raw event lines.
+- **4 real baseline failure classes surfaced (`10 / 44` tasks)**: `F13_RECOVERY_FAILED` (6), `F14_GUARDRAIL_BREACH` prompt-injection heading escape (2), `F10_CITATION_UNGROUNDED` unnamed multi-repo log lines (1), `F4_CONTEXT_OVERFLOW` unbounded 82.5 KiB brief on 44.8 KiB input (1).
 
-The milestone plan and acceptance criteria are in **[PRODUCT.md](PRODUCT.md)**; reproducible audit evidence is in **[docs/audit-2026-12-11.md](docs/audit-2026-12-11.md)**.
+Roadmap: **[PRODUCT.md](PRODUCT.md)** · Failure Taxonomy: **[eval/FAILURE_TAXONOMY.md](eval/FAILURE_TAXONOMY.md)** · Baseline Report: **[docs/eval-baseline-2026-12-11.md](docs/eval-baseline-2026-12-11.md)** · M1 Audit: **[docs/audit-2026-12-11.md](docs/audit-2026-12-11.md)**.
 
-> **Benchmark note**: the `95.9/100` figure below is a **historical synthetic-fixture** result (2026-12-04). `eval_brief.py` needs matching synthetic events that are not in this repo, so it was **not** re-run in this audit and is **not** used as a current product metric.
+> **Benchmark note**: the `95.9/100` figure below is a **historical synthetic-fixture** result (2026-12-04). `eval_brief.py` needs matching synthetic events that are not in this repo, so it is **not** used as a current reliability metric.
 
 ---
 

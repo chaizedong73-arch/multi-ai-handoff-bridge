@@ -56,3 +56,14 @@ Qoder 账号 UID：⬜（按赛题要求只填提交表单，不写入仓库）
 - 正文标记：本条为 `DEVLOG.md` 的 AGY 块 1 对；同步追加 `维护日志.md` 1 块；`docs/audit-2026-12-11.md` 已二次脱敏移除本机用户名路径。
 - 待办 / 风险：进入 M2（MCP 工具注册表与 `git_context` / `search_sessions` / `search_docs` 三源封装、统一错误契约、简报落盘移出仓库、`doctor` + 一键安装）；未推送远端。
 <!--/@AGY-->
+
+<!--@AGY 2026-12-11T22:22-->
+## P1 Agent 可靠性 44 任务评测集与失败分类学基线 〔AGY·12-11 22:22〕
+
+- 改了什么：新增 `eval/FAILURE_TAXONOMY.md`（4 层 14 类失败码，完整覆盖工具调用错/JSON 畸形/上下文溢出/超时/检索空/归属污染/引用溯源/失败恢复/提示注入）、`eval/benchmark_v1.json`（44 项真实语料+Git+MCP 任务）、`eval/run_benchmark.py`（无侵入 pre-order 轨迹追踪 + 实时源行核验 + 性能三元组采集）、`eval/run_mcp_eval.mjs`、`eval/run_eval.ps1`、`eval/test_eval_harness.py`（5 项单测）与 `docs/eval-baseline-2026-12-11.md`；将 `eval/runs/` 加入 `.gitignore`；同步升级 `PRODUCT.md` 与中英 `README`。
+- 为什么：项目 C 升级为 W1–W3 单线聚焦「Agent 可靠性 / 评测工程」，先建可复现的轨迹级评测与失败分类基线（不先写新功能），暴露现有系统真实薄弱点。
+- 依据：零业务代码改动实跑 `eval/run_eval.ps1 -RunName baseline-v1.1-2026-12-11`，实测任务成功率 77.3%（34/44）、轨迹序列合规 100%（44/44）、Live 引用准确率 99.5%（1,513/1,521，悬空 8/错配 0）、Dispatch 失败恢复率 35.7%（5/14）、热态 P50/P95=2,288.2/3,430.9 ms（N=36，concurrency=1，Ryzen 7 8745HS / 9.7GB RAM / 3,963 索引块）；评测框架单测 5/5 通过。
+- 影响面：仅新增 `eval/` 与文档，未修改任何 `backend/` 或 `mcp/` 生产代码，未污染生产日志与索引。
+- 正文标记：本条为 `DEVLOG.md` AGY 块 1 对，同步追加 `维护日志.md` 1 对。
+- 待办 / 风险：下一步进入 P2（同批任务跑单模型 / 小模型优先路由 / 缓存三条路径，输出 tokens-per-task vs 成功率散点，全数字附性能三元组）；未推送远端。
+<!--/@AGY-->
