@@ -1,0 +1,18 @@
+# Keep shell entrypoints LF even on Windows checkouts (core.autocrlf=true would
+# otherwise make every WSL bash script fail with "syntax error near $'\r'").
+* text=auto
+*.sh text eol=lf
+*.mjs text eol=lf
+*.js text eol=lf
+*.py text eol=lf
+*.json text eol=lf
+*.jsonl text eol=lf
+*.md text eol=lf
+*.svg text eol=lf
+*.cmd text eol=crlf
+*.bat text eol=crlf
+
+*.png binary
+*.jpg binary
+*.onnx binary
+*.npy binary

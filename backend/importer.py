@@ -40,7 +40,7 @@ def main() -> int:
             ("修改了哪些文件", {"kind": "change"}),
         ]:
             results, log = store.hybrid_search(q, top_k=3, **kw)
-            print(f"\n  Q={q!r} filters={kw} candidates={log['candidates']} where={log['wherePushdown']}")
+            print(f"\n  Q={q!r} filters={kw} candidates={log['candidates']} where={log.get('wherePushdown', 'n/a')}")
             for r in results:
                 c = r["citation"]
                 print(f"    {r['score']:.4f} (v{r['signals']['vector']:.3f}/k{r['signals']['keyword']:.3f}) "
