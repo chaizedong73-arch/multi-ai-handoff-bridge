@@ -9,7 +9,7 @@
   <img src="https://img.shields.io/badge/MCP-stdio-0ea5e9?style=flat-square" alt="MCP stdio" />
   <img src="https://img.shields.io/badge/LLM_Calls-0_(All--Local)-10b981?style=flat-square" alt="Zero LLM Calls" />
   <img src="https://img.shields.io/badge/Peak_RAM-~0.5_GB-6366f1?style=flat-square" alt="Peak RAM ~0.5 GB" />
-  <img src="https://img.shields.io/badge/Eval-95.9%2F100-f59e0b?style=flat-square" alt="Eval 95.9/100" />
+  <img src="https://img.shields.io/badge/Tests-41%2F41-10b981?style=flat-square" alt="41/41 tests passing" />
 </p>
 
 > Hand off what **Agent A** just did to **Agent B** — **cross-product, all-local, zero API cost, zero data upload**.
@@ -26,6 +26,21 @@ If you switch between multiple local AI coding agents (Codex CLI, WorkBuddy, Dee
 
 ---
 
+## Productization Status (Project C, 2026-12-11)
+
+Audited end-to-end on a real local install, not a fixture-only demo:
+
+- **41/41 tests pass** (`test_v076.py` 19 + `test_security.py` 22).
+- **Real local index**: 3,963 searchable blocks across 8 source labels; the built-in collectors discover **147** sessions (79 active in the last 14 days).
+- **Real MCP call**: `initialize` → `tools/list` → `tools/call` succeeded; a cold-start `get_handoff_brief` took **19,700 ms** and returned 27,743 bytes on the 3,963-block index (single sample, not a P95).
+- **Honest gap list**: only one MCP tool today; multi-step orchestration, reranking, citation verification, metrics and one-command install are not yet productized.
+
+The milestone plan and acceptance criteria are in **[PRODUCT.md](PRODUCT.md)**; reproducible audit evidence is in **[docs/audit-2026-12-11.md](docs/audit-2026-12-11.md)**.
+
+> **Benchmark note**: the `95.9/100` figure below is a **historical synthetic-fixture** result (2026-12-04). `eval_brief.py` needs matching synthetic events that are not in this repo, so it was **not** re-run in this audit and is **not** used as a current product metric.
+
+---
+
 ## Honest Boundaries: What It Is / Isn't
 
 | What It Does (Verified) | What It Does Not Do |
@@ -36,11 +51,12 @@ If you switch between multiple local AI coding agents (Codex CLI, WorkBuddy, Dee
 | Structured brief: intent, outcomes, decisions, open threads, paths, timeline, Git evidence | Very long-horizon project recall has an upper bound (measured 78.9/100 on long-tail benchmark) |
 | Line-level traceability (`events.jsonl:line` inspectable via console or API) | Closed desktop apps (e.g., ChatGPT Desktop) require an external event watcher |
 
-**Measured Benchmarks**:
-- **Regression suite (3 cases)**: **95.9 / 100** average (`100.0 / 94.3 / 93.3`, 18 unit tests green as of `v0.7.6`)
-- **Attribution isolation**: **100%** source-agent attribution, **0%** external cross-agent leakage
-- **Real handoff tests**: `100/100` on active short/mid-range projects; `78.9/100` on long-horizon history (mechanical answer-key scoring grounded in raw log line numbers)
-- **Footprint**: `~0.5 GB` peak RAM (`~470 MB` with default `light` numpy backend, zero PyTorch), **5–8 seconds** per brief
+**Verified / historical measurements**:
+- **Current test status (2026-12-11)**: **41/41** passing (`19` pipeline/contract + `22` security-contract tests).
+- **Historical regression suite (3 synthetic cases)**: **95.9 / 100** (`100.0 / 94.3 / 93.3`, 2026-12-04). See the benchmark note above: not re-run in the 2026-12-11 audit.
+- **Attribution isolation (historical)**: **100%** source-agent attribution, **0%** external cross-agent leakage.
+- **Real handoff tests (historical)**: `100/100` on active short/mid-range projects; `78.9/100` on long-horizon history (mechanical answer-key scoring grounded in raw log line numbers).
+- **Footprint**: `~0.5 GB` peak RAM (`~470 MB` with default `light` numpy backend, zero PyTorch); historical brief generation 5–8 seconds. Current cold-start MCP call on the 3,963-block local index: **19.7 s** (N=1).
 
 ---
 
@@ -161,7 +177,8 @@ Run tests locally (inside WSL):
 ```bash
 cd backend
 python -m unittest test_v076.py -v
-python run_eval_suite.py
+python -m unittest test_security.py -v
+python run_eval_suite.py   # historical synthetic fixtures; requires matching synthetic events
 ```
 
 ---

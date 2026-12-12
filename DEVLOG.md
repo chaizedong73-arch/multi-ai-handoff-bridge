@@ -45,3 +45,14 @@ Qoder 账号 UID：⬜（按赛题要求只填提交表单，不写入仓库）
 - 正文标记：本条为 `DEVLOG.md` 的 GPT 块 1 对；源代码归属以本次 Git 提交为准。评测、配置示例与使用效果中的私人名称和笔记路径已改成通用表述。
 - 待办 / 风险：`eval_brief.py` 现为合成样本，旧文档分数属于历史观测，不能当作新样本得分；`run_eval_suite.py` 需要配套合成事件语料。没有对真实用户语料执行评测，也没有重启正在使用的服务。
 <!--/@GPT-->
+
+<!--@AGY 2026-12-11T22:00-->
+## M1 产品化基线审计与旧改动收口 〔AGY·12-11 22:00〕
+
+- 改了什么：新增 `.gitattributes` 锁定 `.sh/.mjs/.py/.md` 为 LF、`.cmd/.bat` 为 CRLF；修复 `backend/importer.py --sample` 在 `light` 后端下访问 `log['wherePushdown']` 的 `KeyError`；新增 `PRODUCT.md` 与脱敏后的 `docs/audit-2026-12-11.md`；同步更新 `README.md` / `README.zh-CN.md` 产品化状态与基准口径。
+- 为什么：解决 Windows 检出导致 WSL 脚本 `\r` 报错和 `light` 后端冒烟崩溃；建立项目 C（Agent 产品化）的 M1–M5 里程碑、3 个真实数据源与可复算指标口径，并将历史合成 95.9 分与当前实测状态明确区分。
+- 依据：WSL `~/recallloop-venv/bin/python -m unittest test_v076.py` 19/19（16.529s）+ `test_security.py` 22/22（2.182s），合计 41/41 全绿；`ingest/lib/session-index.mjs` 实测发现 147 个本机会话（workbuddy 30 / codex 61 / dsh 56）；只读 `store.stats()` 确认 3,963 条生产索引；MCP stdio `initialize → tools/list` 冒烟通过（当前仅 1 个工具 `get_handoff_brief`）。
+- 影响面：换行符规则、`importer.py --sample` 冒烟输出与产品文档；不改变现有检索/简报/API 行为。
+- 正文标记：本条为 `DEVLOG.md` 的 AGY 块 1 对；同步追加 `维护日志.md` 1 块；`docs/audit-2026-12-11.md` 已二次脱敏移除本机用户名路径。
+- 待办 / 风险：进入 M2（MCP 工具注册表与 `git_context` / `search_sessions` / `search_docs` 三源封装、统一错误契约、简报落盘移出仓库、`doctor` + 一键安装）；未推送远端。
+<!--/@AGY-->
