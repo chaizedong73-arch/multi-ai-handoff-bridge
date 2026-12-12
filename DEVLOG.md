@@ -132,3 +132,14 @@ Qoder 账号 UID：⬜（按赛题要求只填提交表单，不写入仓库）
 - 正文标记：本条为 `DEVLOG.md` AGY 块 1 对，同步追加 `维护日志.md` 1 对；推送 `main` 并打标注标签 `v1.1` 推至远端。
 - 待办 / 风险：GitHub Actions 提示 Node 20 action deprecation warning（runner 已自动切 Node 24，后续可升级 actions 版本消除告警）；若需字面 2 小时间隔实跑，直接执行 `eval_stability_3x20.py --cooldown-sec 7200`。
 <!--/@AGY-->
+
+<!--@AGY 2026-12-12T15:00-->
+## 公开一页 Benchmark 报告 + GitHub Release Notes 发布 + Awesome 列表提报 〔AGY·12-12 15:00〕
+
+- 改了什么：新增一页公开评测报告 `docs/BENCHMARK_REPORT.md`（覆盖方法、完整性能三元组数字、可视化图表与 5 项诚实局限）及仓内版本发布日志 `CHANGELOG.md`；更新中英 README 文档入口链接；在 GitHub 发布 `v1.0` 与 `v1.1` 正式 Release Notes（附带 SVG 图表资产），并向相关 awesome / agent-eval 社区列表提交 PR。
+- 为什么：将 `v1.1` 可靠性与评测成果对外公开沉淀为单页可核验报告、规范 GitHub Release 页面，并通过社区 awesome 列表接受外部审阅与收录。
+- 依据：所有数字均直接引用已通过 CI 验证（`ubuntu-latest` `34 s` 全绿）的 `v1.1`（`3a99799`）实测报告与轨迹日志；零路径泄漏、零缺字形符号。
+- 影响面：纯文档与 Release 元数据，零生产代码改动。
+- 正文标记：本条为 `DEVLOG.md` AGY 块 1 对，同步追加 `维护日志.md` 1 对。
+- 待办 / 风险：Awesome 列表 PR 由上游维护者异步审核，合并时间取决于外部维护者排期，收录状态据实跟踪汇报。
+<!--/@AGY-->

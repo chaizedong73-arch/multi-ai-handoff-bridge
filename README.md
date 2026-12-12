@@ -99,7 +99,7 @@ Spike Raw->Guarded: 90.0% (0 crashes) -> 80.0% (0 crashes)
 ```
 *(If `~/multi-ai-data/onnx/model.int8.onnx` & `tokenizer.json` are installed via `bash download-model.sh`, `--mode portable` automatically uses `Embedding: onnx | Tokenizer: tokenizer.json`, outputting `1724 / 1172 (-32.1%) / 1052 (-39.0%) / 712` tokens with identical `22/22` and `14/22` success rates.)*
 
-Full docs: **[PRODUCT.md](PRODUCT.md)** · **[eval/FAILURE_TAXONOMY.md](eval/FAILURE_TAXONOMY.md)** · **[docs/cleanroom-repro-v1.0.md](docs/cleanroom-repro-v1.0.md)** · **[docs/career-dogfood-v1.0.md](docs/career-dogfood-v1.0.md)** · **[docs/eval-v0.8.0-after.md](docs/eval-v0.8.0-after.md)**.
+Full docs: **[One-Page Public Benchmark Report](docs/BENCHMARK_REPORT.md)** · **[Release Notes (CHANGELOG)](CHANGELOG.md)** · **[PRODUCT.md](PRODUCT.md)** · **[eval/FAILURE_TAXONOMY.md](eval/FAILURE_TAXONOMY.md)** · **[docs/cleanroom-repro-v1.0.md](docs/cleanroom-repro-v1.0.md)** · **[docs/stability-3x20-v1.1.md](docs/stability-3x20-v1.1.md)** · **[docs/eval-v1.1-50tasks.md](docs/eval-v1.1-50tasks.md)**.
 
 > **Benchmark note**: the `95.9/100` figure below is a **historical synthetic-fixture** result (2026-12-04) and is **not** used as a current reliability metric.
 

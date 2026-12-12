@@ -97,7 +97,7 @@ Spike Raw->Guarded: 90.0% (0 crashes) -> 80.0% (0 crashes)
 ```
 *（若已通过 `bash download-model.sh` 下载本地 ONNX 模型与 `tokenizer.json`，脚本自动切为 `Embedding: onnx | Tokenizer: tokenizer.json`，输出 `1724 / 1172 (-32.1%) / 1052 (-39.0%) / 712` tokens，成功率同为 `22/22` 与 `14/22`。）*
 
-完整文档：**[PRODUCT.md](PRODUCT.md)** · **[eval/FAILURE_TAXONOMY.md](eval/FAILURE_TAXONOMY.md)** · **[docs/cleanroom-repro-v1.0.md](docs/cleanroom-repro-v1.0.md)** · **[docs/career-dogfood-v1.0.md](docs/career-dogfood-v1.0.md)** · **[docs/eval-v0.8.0-after.md](docs/eval-v0.8.0-after.md)**。
+完整文档：**[一页公开 Benchmark 报告](docs/BENCHMARK_REPORT.md)** · **[版本发布说明 (CHANGELOG)](CHANGELOG.md)** · **[PRODUCT.md](PRODUCT.md)** · **[eval/FAILURE_TAXONOMY.md](eval/FAILURE_TAXONOMY.md)** · **[docs/cleanroom-repro-v1.0.md](docs/cleanroom-repro-v1.0.md)** · **[docs/stability-3x20-v1.1.md](docs/stability-3x20-v1.1.md)** · **[docs/eval-v1.1-50tasks.md](docs/eval-v1.1-50tasks.md)**。
 
 > **基准说明**：下方 `95.9/100` 是 2026-12-04 的**历史合成样例**结果，不作为当前可靠性指标。
 
